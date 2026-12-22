@@ -1,0 +1,614 @@
+/* Campus course lists. Preserve the school's filters, pagination and course actions. */
+html[data-klass-home] {
+  --klass-home-bg: #f5f7fb;
+  --klass-home-cover: clamp(200px, 25vw, 260px);
+  --klass-home-surface: #fff;
+  --klass-home-ink: #192333;
+  --klass-home-muted: #526178;
+  --klass-home-line: #dce4ee;
+  --klass-home-link: color-mix(in oklab, var(--klass-home-accent) 55%, #111827);
+}
+html[data-klass-home][data-klass-home-dark] {
+  color-scheme: dark;
+  --klass-home-bg: #141b26;
+  --klass-home-surface: #1d2737;
+  --klass-home-ink: #f1f5fb;
+  --klass-home-muted: #bbc9df;
+  --klass-home-line: #364459;
+  --klass-home-link: color-mix(in oklab, var(--klass-home-accent) 50%, #fff);
+}
+html[data-klass-home] :is(.stu_course_info_wrapper, .course_block > .el-row):has(> .cd_course_container, > * > .course_card) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  align-items: stretch;
+  gap: 0;
+  max-width: 1180px;
+  margin-inline: 0 !important;
+}
+html[data-klass-home] :is(.stu_course_info_wrapper, .course_block > .el-row):has(> .cd_course_container, > * > .course_card)::before,
+html[data-klass-home] :is(.stu_course_info_wrapper, .course_block > .el-row):has(> .cd_course_container, > * > .course_card)::after {
+  display: none !important;
+}
+html[data-klass-home] :is(.stu_course_info_wrapper > .cd_course_container, .course_block > .el-row > :has(> .course_card)) {
+  width: auto !important;
+  max-width: none !important;
+  height: auto !important;
+  min-width: 0;
+  padding: 0 !important;
+}
+html[data-klass-home] :is(.my_course_box, .course_block .course_card) {
+  box-sizing: border-box;
+  display: grid !important;
+  grid-template-columns: minmax(0, var(--klass-home-cover)) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(12px, 2vw, 24px);
+  width: 100% !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: calc(var(--klass-home-cover) * 9 / 16 + 29px);
+  margin: 0 !important;
+  padding: 14px 0;
+  color: var(--klass-home-ink);
+  background: transparent !important;
+  border: 0;
+  border-bottom: 1px solid var(--klass-home-line);
+  border-radius: 0;
+  box-shadow: none !important;
+}
+html[data-klass-home] :is(.my_course_box .img-container, .course_block .course_card .cover_box) {
+  display: block;
+  width: 100% !important;
+  height: calc(var(--klass-home-cover) * 9 / 16) !important;
+  margin: 0 !important;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--klass-home-radius);
+  background: color-mix(in oklab, var(--klass-home-accent) 12%, var(--klass-home-bg));
+}
+html[data-klass-home] :is(.my_course_box .cd_course_cover, .course_block .course_card .cover_box .cover) {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: inherit;
+  object-fit: cover;
+}
+html[data-klass-home] :is(.my_course_box .course_title, .course_block .course_card .item_title) {
+  color: var(--klass-home-ink) !important;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal !important;
+  font-size: clamp(15px, 1.25vw, 19px);
+  font-weight: 680;
+  line-height: 1.45;
+}
+html[data-klass-home] :is(.my_course_box .detail_box, .course_block .course_card .course_content) {
+  min-width: 0;
+  min-height: 0;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 2px 0 !important;
+  color: var(--klass-home-muted) !important;
+  background: transparent !important;
+}
+html[data-klass-home] :is(.my_course_box .teacher_box, .my_course_box .teacher a, .my_course_box .college,
+.course_block .course_card .teacher, .course_block .course_card .teacher a) {
+  color: var(--klass-home-muted) !important;
+}
+html[data-klass-home] :is(.my_course_box, .course_block .course_card):focus-within {
+  outline: 2px solid var(--klass-home-link);
+  outline-offset: -2px;
+}
+html[data-klass-home="courses"] .learn_course_container {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  color: var(--klass-home-ink);
+  background: var(--klass-home-bg);
+  padding-inline: clamp(12px, 2.6vw, 36px);
+}
+html[data-klass-home="courses"] .learn_course_container > .ant-tabs {
+  flex: 1;
+  min-height: 0;
+  color: var(--klass-home-ink);
+}
+html[data-klass-home] .klass-home-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 13px 0 6px;
+}
+html[data-klass-home] .klass-home-heading h1 {
+  margin: 0;
+  color: var(--klass-home-ink);
+  font-size: clamp(21px, 2vw, 28px);
+  line-height: 1.25;
+}
+html[data-klass-home] .klass-home-heading a {
+  color: var(--klass-home-link);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+html[data-klass-home="courses"] .my_course_box .bottom_tips {
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 6px 12px;
+  color: var(--klass-home-muted);
+  background: transparent;
+}
+html[data-klass-home="courses"] .my_course_box .bottom_tips .tag {
+  margin-inline-end: 0;
+}
+html[data-klass-home="courses"] .stu_course_info_wrapper:has(> .cd_course_container) {
+  align-content: start;
+  padding-block: 4px !important;
+}
+html[data-klass-home="courses"] .learn_course_container .ant-tabs-bar {
+  border-color: var(--klass-home-line);
+}
+html[data-klass-home="courses"] .learn_course_container .ant-tabs-nav .ant-tabs-tab {
+  margin-inline-end: 6px;
+  padding: 6px 12px;
+  color: var(--klass-home-muted);
+  border-radius: 999px;
+}
+html[data-klass-home="courses"] .learn_course_container .ant-tabs-nav .ant-tabs-tab-active {
+  color: var(--klass-home-link);
+  background: color-mix(in oklab, var(--klass-home-accent) 15%, var(--klass-home-bg));
+}
+html[data-klass-home="courses"] .my_course_box .bottom_tips_wrap {
+  margin-block-start: 10px;
+}
+html[data-klass-home="courses"] .my_course_box .img-container:focus-within .cb_option_btns {
+  bottom: 0;
+}
+@media (max-width: 700px) {
+  html[data-klass-home] { --klass-home-cover: clamp(95px, 33vw, 180px); }
+  html[data-klass-home] :is(.my_course_box, .course_block .course_card) {
+    gap: 12px;
+    padding-block: 12px;
+  }
+  html[data-klass-home="courses"] .my_course_box .detail_box .bottom_tips {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 850px) {
+  html[data-klass-home="courses"] .stu_course_list .stu_course_filter {
+    height: auto;
+    min-height: 34px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  html[data-klass-home="courses"] .stu_course_list {
+    display: flex;
+    flex-direction: column;
+  }
+  html[data-klass-home="courses"] .stu_course_list .stu_list_container {
+    flex: 1;
+    min-height: 0;
+  }
+}
+
+html[data-klass-home] .klass-home-heading nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+html[data-klass-home="recordings"] .onlineClassroom {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 16px clamp(12px, 2.6vw, 36px);
+  color: var(--klass-home-ink);
+  background: var(--klass-home-bg);
+}
+html[data-klass-home="recordings"] .klass-home-heading {
+  padding-block: 8px 18px;
+}
+html[data-klass-home="recordings"] .onlineClassroom > .klass-home-heading + div {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding-inline: 0 !important;
+}
+html[data-klass-home="recordings"] .onlineClassroom > .klass-home-heading + div :is(.ant-input-search, .ant-select) {
+  max-width: 100%;
+  margin-inline-end: 0 !important;
+}
+html[data-klass-home="recordings"] .onlineClassroom .ant-spin-nested-loading {
+  flex: 1;
+  min-height: 0;
+}
+html[data-klass-home="recordings"] .onlineClassroom .ant-spin-container {
+  height: 100%;
+}
+html[data-klass-home="recordings"] .onlineClassroom .courseList {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  align-content: start;
+  max-width: 1180px;
+  height: 100%;
+  min-height: 0;
+  padding: 0 6px 0 0;
+  margin-top: 8px;
+}
+html[data-klass-home="recordings"] .onlineClassroom .courseList .courseCard:not(.sufeCourseCard) {
+  display: grid;
+  grid-template-columns: var(--klass-home-cover) minmax(0, 1fr);
+  grid-template-rows: max-content 1fr;
+  column-gap: clamp(12px, 2vw, 24px);
+  align-items: start;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  min-height: calc(var(--klass-home-cover) * 9 / 16 + 29px);
+  margin: 0;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--klass-home-line);
+  border-radius: 0;
+  color: var(--klass-home-ink);
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+html[data-klass-home="recordings"] .onlineClassroom .courseCard:not(.sufeCourseCard)::before {
+  content: "";
+  grid-column: 1;
+  grid-row: 1 / 3;
+  width: 100%;
+  height: calc(var(--klass-home-cover) * 9 / 16);
+  border-radius: var(--klass-home-radius);
+  --klass-cover-start: #256d77;
+  --klass-cover-end: #182b44;
+  background: radial-gradient(circle at center, #101d34b8 19px, transparent 20px),
+    repeating-linear-gradient(132deg, transparent 0 24px, #ffffff0b 25px 26px),
+    linear-gradient(133deg, var(--klass-cover-start), var(--klass-cover-end));
+}
+html[data-klass-home="recordings"] .onlineClassroom .courseCard:nth-child(3n+2):not(.sufeCourseCard)::before {
+  --klass-cover-start: #4f6e98;
+  --klass-cover-end: #243253;
+}
+html[data-klass-home="recordings"] .onlineClassroom .courseCard:nth-child(3n):not(.sufeCourseCard)::before {
+  --klass-cover-start: #736389;
+  --klass-cover-end: #292c50;
+}
+html[data-klass-home="recordings"] .onlineClassroom .courseCard:not(.sufeCourseCard)::after {
+  content: "";
+  grid-column: 1;
+  grid-row: 1 / 3;
+  place-self: start center;
+  width: 12px;
+  height: 15px;
+  margin: calc(var(--klass-home-cover) * 9 / 32 - 7.5px) 0 0 2px;
+  background: white;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  pointer-events: none;
+}
+html[data-klass-home="recordings"] .onlineClassroom .courseCard:not(.sufeCourseCard) .header,
+html[data-klass-home="recordings"] .onlineClassroom .courseCard:not(.sufeCourseCard) .item_content {
+  grid-column: 2;
+  min-width: 0;
+  height: auto;
+  padding: 2px 0;
+  border: 0;
+  color: var(--klass-home-muted);
+}
+html[data-klass-home="recordings"] .onlineClassroom .courseCard .header :is(.title, .collect) {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+html[data-klass-home="recordings"] .onlineClassroom .courseCard .header .name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: clamp(15px, 1.25vw, 19px);
+  font-weight: 680;
+  color: var(--klass-home-ink);
+}
+html[data-klass-home="recordings"] .onlineClassroom .courseCard .item_content .date_addr {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--klass-home-muted);
+}
+html[data-klass-home="recordings"] .onlineClassroom .pagination {
+  flex: none;
+}
+
+html[data-klass-home="catalog"] #main > .klass-home-heading {
+  padding: 16px 0;
+}
+html[data-klass-home="catalog"] #main .course_list > .el-row:has(.course_back_card) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  margin-inline: 0 !important;
+}
+html[data-klass-home="catalog"] #main .course_list > .el-row:has(.course_back_card)::before,
+html[data-klass-home="catalog"] #main .course_list > .el-row:has(.course_back_card)::after {
+  display: none;
+}
+html[data-klass-home="catalog"] #main .course_list .el-row > .el-col:has(> .course_back_card) {
+  width: 100%;
+  padding: 0 !important;
+}
+html[data-klass-home="catalog"] #main .course_back_card {
+  display: grid;
+  grid-template-columns: var(--klass-home-cover) minmax(0, 1fr);
+  grid-template-rows: max-content max-content 1fr;
+  column-gap: clamp(12px, 2vw, 24px);
+  box-sizing: border-box;
+  height: auto;
+  min-height: calc(var(--klass-home-cover) * 9 / 16 + 29px);
+  margin: 0;
+  padding: 14px 0;
+  border: 0;
+  border-bottom: 1px solid var(--klass-home-line);
+  border-radius: 0;
+  color: var(--klass-home-ink);
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+html[data-klass-home="catalog"] #main .course_back_card > :is(.icon_video_1, .icon_video_2) {
+  display: none;
+}
+html[data-klass-home="catalog"] #main .course_back_card .item_content {
+  display: contents;
+}
+html[data-klass-home="catalog"] #main .course_back_card :is(.cover, .course_back_info, .course_name, .educational_icon) {
+  position: static;
+  margin: 0;
+}
+html[data-klass-home="catalog"] #main .course_back_card .cover,
+html[data-klass-home="catalog"] #main .course_back_card:not(:has(.cover))::before {
+  grid-column: 1;
+  grid-row: 1 / 4;
+  width: 100%;
+  height: calc(var(--klass-home-cover) * 9 / 16);
+  min-width: 0;
+  border-radius: var(--klass-home-radius);
+  object-fit: cover;
+}
+html[data-klass-home="catalog"] #main .course_back_card:not(:has(.cover))::before {
+  content: "";
+  background: radial-gradient(circle at center, #131d34bd 18px, transparent 19px),
+    repeating-linear-gradient(130deg, transparent 0 22px, #ffffff10 23px 24px),
+    linear-gradient(135deg, #356f88, #283a59);
+}
+html[data-klass-home="catalog"] #main .course_back_card:not(:has(.cover))::after {
+  content: "";
+  grid-column: 1;
+  grid-row: 1 / 4;
+  place-self: start center;
+  width: 12px;
+  height: 15px;
+  margin: calc(var(--klass-home-cover) * 9 / 32 - 7.5px) 0 0 2px;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  background: white;
+  pointer-events: none;
+}
+html[data-klass-home="catalog"] #main .course_back_card :is(.educational_icon, .course_name, .course_back_info) {
+  grid-column: 2;
+  min-width: 0;
+  max-width: 100%;
+}
+html[data-klass-home="catalog"] #main .course_back_card .educational_icon {
+  justify-self: start;
+}
+html[data-klass-home="catalog"] #main .course_back_card .course_name {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  min-height: 0;
+  height: auto;
+  padding: 4px 0;
+  border: 0;
+}
+html[data-klass-home="catalog"] #main .course_back_card .course_name .title {
+  color: var(--klass-home-ink);
+  font-size: clamp(15px, 1.25vw, 19px);
+  font-weight: 680;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html[data-klass-home="catalog"] #main .course_back_card .course_back_info {
+  width: 100%;
+  align-self: start;
+  padding: 2px 0;
+}
+html[data-klass-home="catalog"] #main .course_back_card .course_back_info :is(.info_row, .info_col, a) {
+  color: var(--klass-home-muted);
+}
+
+html[data-klass-home="catalog"] {
+  --klass-home-cover: clamp(208px, 21vw, 268px);
+}
+html[data-klass-home="catalog"] body {
+  background: var(--klass-home-bg) !important;
+}
+html[data-klass-home="catalog"] #main.container {
+  box-sizing: border-box;
+  width: min(86%, 1210px) !important;
+}
+html[data-klass-home="catalog"] #main > .klass-home-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+html[data-klass-home="catalog"] #main > .klass-home-heading nav[hidden] {
+  display: none;
+}
+html[data-klass-home="catalog"][data-klass-catalog-nav] #app > .tabs_view .parent_box > .menu_view {
+  display: none !important;
+}
+html[data-klass-home="catalog"][data-klass-catalog-nav] #app > .tabs_view {
+  background: var(--klass-home-surface) !important;
+  border-bottom: 1px solid var(--klass-home-line);
+}
+html[data-klass-home="catalog"][data-klass-catalog-nav] #head_container {
+  position: relative;
+}
+html[data-klass-home="catalog"][data-klass-catalog-nav] .logo_box .web_name {
+  display: none !important;
+}
+html[data-klass-home="catalog"][data-klass-catalog-nav] .logo_box .logo_img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+html[data-klass-home="catalog"] .klass-catalog-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--klass-home-ink);
+  font: 630 13px/1.4 system-ui, sans-serif;
+  white-space: nowrap;
+}
+html[data-klass-home="catalog"] .klass-catalog-nav :is(a, button, summary) {
+  box-sizing: border-box;
+  display: block;
+  padding: 7px 11px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--klass-home-muted);
+  background: transparent;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  list-style: none;
+}
+html[data-klass-home="catalog"] .klass-catalog-nav details {
+  position: relative;
+}
+html[data-klass-home="catalog"] .klass-catalog-nav .klass-catalog-sites {
+  position: absolute;
+  inset: calc(100% + 8px) auto auto 0;
+  z-index: 4;
+  min-width: 134px;
+  padding: 6px;
+  border: 1px solid var(--klass-home-line);
+  border-radius: 12px;
+  background: var(--klass-home-surface);
+  box-shadow: 0 8px 24px #17293e20;
+}
+html[data-klass-home="catalog"] .klass-catalog-nav :is(a, button, summary):is(:hover, :focus-visible, [aria-current="page"], [aria-expanded="true"]) {
+  color: var(--klass-home-link);
+  background: color-mix(in oklab, var(--klass-home-accent) 13%, var(--klass-home-surface));
+}
+html[data-klass-home="catalog"] .klass-catalog-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding-block: 10px 4px;
+  color: var(--klass-home-muted);
+  font: 500 12px/1.4 system-ui, sans-serif;
+}
+html[data-klass-home="catalog"] .klass-catalog-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--klass-home-line);
+  border-radius: 999px;
+  background: var(--klass-home-surface);
+}
+html[data-klass-home="catalog"] .klass-catalog-filter button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--klass-home-muted);
+  background: transparent;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+html[data-klass-home="catalog"] .klass-catalog-filter button[hidden] { display: none; }
+html[data-klass-home="catalog"] .klass-catalog-types button[aria-pressed="true"] {
+  color: var(--klass-home-surface);
+  background: var(--klass-home-ink);
+}
+html[data-klass-home="catalog"] .klass-catalog-filter button.klass-catalog-filter-toggle {
+  border: 1px solid var(--klass-home-line);
+  color: var(--klass-home-ink);
+  background: var(--klass-home-surface);
+}
+html[data-klass-home="catalog"] .klass-catalog-filter-toggle::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin-top: -2px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+html[data-klass-home="catalog"] .klass-catalog-filter-toggle[aria-expanded="true"]::after {
+  margin-top: 2px;
+  transform: rotate(225deg);
+}
+html[data-klass-home="catalog"][data-klass-filters-open="false"] #main > :is(.search_panel, .search_panel_mobile) {
+  display: none !important;
+}
+html[data-klass-home="catalog"] #main .course_back_card {
+  padding-block: 10px 14px;
+  min-height: calc(var(--klass-home-cover) * 9 / 16 + 25px);
+}
+html[data-klass-home="catalog"] #main .course_back_card .course_name {
+  grid-row: 1;
+}
+html[data-klass-home="catalog"] #main .course_back_card .course_name .title {
+  font-size: clamp(14px, 1.22vw, 17px);
+}
+html[data-klass-home="catalog"] #main .course_back_card .course_back_info {
+  grid-row: 2;
+}
+html[data-klass-home="catalog"] #main .course_back_card .educational_icon {
+  grid-row: 3;
+  align-self: start;
+  font-size: 11px;
+}
+html[data-klass-home="catalog"] #main .course_back_card .info_row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-block: 0;
+  min-height: 0;
+  height: auto;
+  line-height: 1.55;
+}
+html[data-klass-home="catalog"] #main .course_back_card .info_col {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+}
+@media (min-width: 950px) {
+  html[data-klass-home="catalog"][data-klass-catalog-nav] #head_container .right_view > .search_box {
+    position: absolute;
+    inset-inline-start: 50%;
+    top: 50%;
+    width: min(31vw, 408px);
+    margin: 0;
+    transform: translate(-50%, -50%);
+  }
+}
+@media (max-width: 700px) {
+  html[data-klass-home="catalog"] { --klass-home-cover: clamp(102px, 34vw, 180px); }
+  html[data-klass-home="catalog"] #main.container { width: calc(100% - 24px) !important; }
+}

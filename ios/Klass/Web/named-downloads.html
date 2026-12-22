@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>klass · 保存课程录像</title>
+<link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="named-downloads.css">
+<script src="page-theme.js"></script>
+<div class="page">
+  <header class="page-header">
+    <p class="brand"><img src="appearance/assets/klass.svg" alt="">klass</p>
+    <h1 id="heading">保存课程录像</h1>
+    <p id="hint" class="lead">视频会直接写入所选文件夹，文件名包含日期、节次、课程名和画面类型。</p>
+  </header>
+  <main>
+    <section class="card" aria-labelledby="files-title">
+      <div class="files-head">
+        <h2 id="files-title">待保存文件</h2>
+        <span id="summary" aria-live="polite"></span>
+      </div>
+      <ul id="files"></ul>
+      <div class="actions">
+        <button id="authorize" type="button" class="primary" disabled>允许读取录像来源</button>
+        <button id="save" type="button" class="primary" disabled>选择文件夹并保存</button>
+        <button id="cancel" type="button" hidden>停止保存</button>
+      </div>
+      <p id="status" role="status"></p>
+      <p class="hint">保存期间请保持此标签页打开。已完成的视频会自动从回放页的下载队列移除。</p>
+    </section>
+  </main>
+</div>
+<script src="named-downloads.js"></script>
+</html>

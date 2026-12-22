@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>klass · 从录像提取课件</title>
+<link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="slides-panel.css">
+<script src="page-theme.js"></script>
+<div class="page">
+  <header class="page-header">
+    <p class="brand"><img src="appearance/assets/klass.svg" alt="">klass</p>
+    <h1>从屏幕录像提取课件</h1>
+    <p id="lesson" class="lead" hidden></p>
+  </header>
+  <ol class="steps" aria-label="提取步骤">
+    <li id="step-source" aria-current="step">选择录像</li>
+    <li id="step-crop">预览与裁剪</li>
+    <li id="step-export">挑选页面并导出 PPTX</li>
+  </ol>
+  <main>
+    <section class="card" aria-labelledby="source-title">
+      <h2 id="source-title">1. 选择屏幕录像</h2>
+      <div id="online" hidden>
+        <p class="hint">回放页检测到的在线画面。课件通常在「屏幕画面」（线路 2）。</p>
+        <div class="source-row">
+          <label for="source">回放来源</label>
+          <select id="source"></select>
+          <button id="load" type="button" class="primary">读取所选录像</button>
+        </div>
+      </div>
+      <div class="local">
+        <label for="file">或使用本机视频</label>
+        <p class="hint">在线读取受限时，可先下载屏幕画面，再在这里选择文件补充。</p>
+        <input id="file" type="file" accept="video/*,.mp4,.mov,.m4v,.webm">
+      </div>
+    </section>
+    <section class="card" aria-labelledby="crop-title" id="workspace" hidden>
+      <h2 id="crop-title">2. 预览与裁剪</h2>
+      <p class="hint">拖动进度条找一页投影片，确认画面后点「识别投影片」。</p>
+      <div class="preview">
+        <video id="video" controls playsinline preload="auto"></video>
+        <figure id="crop-figure">
+          <canvas id="crop-preview" hidden aria-label="裁剪后的投影片预览"></canvas>
+        </figure>
+      </div>
+      <details>
+        <summary>裁剪投影片区域</summary>
+        <p class="hint">画面带有编辑器、摄像头小窗或黑边时，填写从各边裁掉的百分比，右侧会显示裁剪结果。</p>
+        <div class="crops">
+          <label>左 % <input id="left" type="number" min="0" max="95" value="0"></label>
+          <label>上 % <input id="top" type="number" min="0" max="95" value="0"></label>
+          <label>右 % <input id="right" type="number" min="0" max="95" value="0"></label>
+          <label>下 % <input id="bottom" type="number" min="0" max="95" value="0"></label>
+        </div>
+      </details>
+      <div class="actions"><button id="extract" type="button" class="primary">识别投影片</button></div>
+    </section>
+    <p id="status" role="status"></p>
+    <progress id="progress" hidden aria-label="课件处理进度"></progress>
+    <div class="actions"><button id="cancel" type="button" hidden>取消</button></div>
+    <section class="card" id="output" aria-labelledby="output-title" hidden>
+      <h2 id="output-title">3. 挑选页面并导出</h2>
+      <p class="hint">取消勾选标题页、过渡画面或重复页，再导出截图版 PPTX。</p>
+      <div class="actions frame-tools">
+        <button id="select-all" type="button">全选</button>
+        <button id="select-none" type="button">全不选</button>
+        <span id="frame-count" aria-live="polite"></span>
+      </div>
+      <ol id="frames"></ol>
+      <div class="actions"><button id="export" type="button" class="primary">下载 PPTX</button></div>
+    </section>
+  </main>
+</div>
+<script src="vendor/pptxgen.bundle.js"></script>
+<script src="slides-panel.js"></script>
+</html>

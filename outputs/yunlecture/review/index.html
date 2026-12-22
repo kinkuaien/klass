@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>课时复习</title>
+<link rel="stylesheet" href="review.css">
+<header>
+  <div class="eyebrow">课时资料</div>
+  <h1 id="lesson"></h1>
+  <nav aria-label="课时资料">
+    <a id="study-link" hidden href="教辅.html">教辅与习题</a>
+    <a id="study-collection-link" hidden href="教辅汇总.html">分段教辅汇总</a>
+    <!-- study-ranges -->
+    <a href="录像.mp4" download>录像 MP4</a>
+    <a href="课件.pptx" download>课件 PPTX</a>
+    <a href="课件.pdf" download>课件 PDF</a>
+    <a id="txt" href="转录.txt" download="转录.txt" hidden>转录 TXT</a>
+    <a id="srt" href="转录.srt" download="转录.srt" hidden>字幕 SRT</a>
+  </nav>
+</header>
+<main>
+  <section aria-labelledby="video-heading">
+    <h2 id="video-heading">课堂回放</h2>
+    <video controls preload="metadata" src="录像.mp4"></video>
+    <button id="caption-toggle" type="button" aria-pressed="false" hidden>在视频上显示字幕</button>
+    <h2>投影片</h2>
+    <details id="slide-correction" hidden>
+      <summary>校对投影片</summary>
+      <p>暂停录像后，可替换原页画面，或把漏掉的投影、板书补进课件。</p>
+      <button id="add-slide" type="button">用当前画面补页</button>
+      <ul id="pending-slides" hidden></ul>
+      <p id="slide-correction-status" role="status"></p>
+      <a id="slide-plan" download="投影片校对单.json" hidden>下载投影片校对单</a>
+    </details>
+    <div class="pages" id="pages"></div>
+  </section>
+  <section aria-labelledby="transcript-heading">
+    <h2 id="transcript-heading">课堂转录</h2>
+    <p id="transcript-timing" hidden>段落起点来自课堂转录，字幕结束时间按下一段起点或录像结尾估算。</p>
+    <div class="transcript-tools">
+      <input id="search" type="search" aria-label="搜索转录" placeholder="搜索转录" hidden>
+      <button id="locate-caption" type="button" hidden>定位当前字幕</button>
+    </div>
+    <div id="corrections" hidden>
+      <p id="correction-status" role="status"></p>
+      <div class="correction-downloads">
+        <a id="corrected-srt" download="转录-校对.srt">下载校对版 SRT</a>
+        <a id="corrected-txt" download="转录-校对.txt">下载校对版 TXT</a>
+      </div>
+    </div>
+    <p id="transcript-status" role="status"></p>
+    <div id="segments"></div>
+  </section>
+</main>
+<script type="application/json" id="lesson-data">{{PAYLOAD}}</script>
+<script src="review.js"></script>
+</html>

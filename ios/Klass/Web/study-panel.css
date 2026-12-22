@@ -1,0 +1,27 @@
+/* 教辅面板嵌在「课程与录像」弹窗里，通用部分见 pages.css。 */
+:root { font-size: 14px; background: var(--surface); }
+body { padding: 14px 16px 20px; }
+form { display: grid; gap: 12px; }
+fieldset { display: grid; gap: 12px; margin: 0; padding: 0; border: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: 4px; font-size: 15px; font-weight: 700; }
+label { display: grid; gap: 5px; }
+label small { color: var(--quiet); font-weight: 400; font-size: 12.5px; }
+details#api-settings { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); }
+details#api-settings[open] { display: grid; gap: 10px; }
+details#api-settings .hint { margin: 2px 0 0; }
+.actions { margin-top: 0; }
+.actions .count { display: inline-flex; align-items: center; gap: 8px; }
+.actions .count input { width: 5em; }
+#status { margin: 0; }
+#result:not(:empty) { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+#result h2 { font-size: 16px; margin: 14px 0 8px; }
+#result h2:first-child { margin-top: 0; }
+#result article { margin-bottom: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); overflow-wrap: anywhere; }
+#result article > strong { display: block; margin-bottom: 4px; font-size: 15px; }
+#result article p { margin: 4px 0; white-space: pre-wrap; line-height: 1.7; }
+#result article > label { font-weight: 600; }
+#result textarea { min-height: 64px; margin-top: 4px; }
+#result details { margin-top: 8px; }
+#result details > summary { color: var(--accent-text); font-size: 13.5px; }
+#result details details { padding-left: 12px; border-left: 2px solid var(--line-strong); }
+#result details details p { color: var(--quiet); font-size: 13px; }

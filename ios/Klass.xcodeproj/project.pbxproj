@@ -1,0 +1,36 @@
+// !$*UTF8*$!
+{ archiveVersion = 1; classes = {}; objectVersion = 56; objects = {
+  32211DE5E38903ADBC39DA1E = { isa = "PBXFileReference"; path = "KlassApp.swift"; sourceTree = "<group>"; };
+  C8A76D943D6C93A1D634E680 = { isa = "PBXFileReference"; path = "Interface.swift"; sourceTree = "<group>"; };
+  F68440E510C02A3309224383 = { isa = "PBXFileReference"; path = "Browser.swift"; sourceTree = "<group>"; };
+  F42C8F8EBC7792FE762BF2D6 = { isa = "PBXFileReference"; path = "Transfers.swift"; sourceTree = "<group>"; };
+  2975104784A401E3880E2215 = { isa = "PBXFileReference"; path = "Web"; sourceTree = "<group>"; lastKnownFileType = "folder"; };
+  B240C923058FC87D0841E668 = { isa = "PBXFileReference"; path = "bridge.js"; sourceTree = "<group>"; };
+  C91B484F09A6DB812F9A4553 = { isa = "PBXFileReference"; path = "mobile.js"; sourceTree = "<group>"; };
+  A637ADA922F044A5ABA3FFEE = { isa = "PBXFileReference"; path = "mobile.css"; sourceTree = "<group>"; };
+  795A02A63DC9C1E86758E98F = { isa = "PBXFileReference"; path = "Assets.xcassets"; sourceTree = "<group>"; };
+  9AC3B5AD93CBC0305C62F78F = { isa = "PBXFileReference"; path = "Info.plist"; sourceTree = "<group>"; };
+  A8792157CB4F27FB949C035F = { isa = "PBXFileReference"; explicitFileType = "wrapper.application"; path = "klass.app"; sourceTree = "BUILT_PRODUCTS_DIR"; };
+  AD936FCBED631FA67E05C3EA = { isa = "PBXGroup"; path = "Klass"; children = ( "32211DE5E38903ADBC39DA1E", "C8A76D943D6C93A1D634E680", "F68440E510C02A3309224383", "F42C8F8EBC7792FE762BF2D6", "2975104784A401E3880E2215", "B240C923058FC87D0841E668", "C91B484F09A6DB812F9A4553", "A637ADA922F044A5ABA3FFEE", "795A02A63DC9C1E86758E98F", "9AC3B5AD93CBC0305C62F78F" ); sourceTree = "<group>"; };
+  0A3E27B8CA818264D75C8D81 = { isa = "PBXGroup"; name = "Products"; children = ( "A8792157CB4F27FB949C035F" ); sourceTree = "<group>"; };
+  4813494D137E1631BBA301D5 = { isa = "PBXGroup"; children = ( "AD936FCBED631FA67E05C3EA", "0A3E27B8CA818264D75C8D81" ); sourceTree = "<group>"; };
+  06347E6765D0FE5786B84AA1 = { isa = "PBXBuildFile"; fileRef = "32211DE5E38903ADBC39DA1E"; };
+  FD0FBA8B302B981336B735C3 = { isa = "PBXBuildFile"; fileRef = "C8A76D943D6C93A1D634E680"; };
+  3D65EC00E4AE9A732A32C1E0 = { isa = "PBXBuildFile"; fileRef = "F68440E510C02A3309224383"; };
+  41645D9AC2EBD667B74FBC3F = { isa = "PBXBuildFile"; fileRef = "F42C8F8EBC7792FE762BF2D6"; };
+  FC51F675CFA04504BC9B299A = { isa = "PBXSourcesBuildPhase"; files = ( "06347E6765D0FE5786B84AA1", "FD0FBA8B302B981336B735C3", "3D65EC00E4AE9A732A32C1E0", "41645D9AC2EBD667B74FBC3F" ); buildActionMask = "2147483647"; runOnlyForDeploymentPostprocessing = "0"; };
+  B841D1503DE6D332DD124778 = { isa = "PBXBuildFile"; fileRef = "2975104784A401E3880E2215"; };
+  21306B431170E0443ADFFAC9 = { isa = "PBXBuildFile"; fileRef = "B240C923058FC87D0841E668"; };
+  9EBAA03E89A1A7A2A84211A9 = { isa = "PBXBuildFile"; fileRef = "C91B484F09A6DB812F9A4553"; };
+  7C54F7E314895B23A2DE05D1 = { isa = "PBXBuildFile"; fileRef = "A637ADA922F044A5ABA3FFEE"; };
+  66CFEA91D6952757E4C93F6C = { isa = "PBXBuildFile"; fileRef = "795A02A63DC9C1E86758E98F"; };
+  A08C54AF8A42B43E05313183 = { isa = "PBXResourcesBuildPhase"; files = ( "B841D1503DE6D332DD124778", "21306B431170E0443ADFFAC9", "9EBAA03E89A1A7A2A84211A9", "7C54F7E314895B23A2DE05D1", "66CFEA91D6952757E4C93F6C" ); buildActionMask = "2147483647"; runOnlyForDeploymentPostprocessing = "0"; };
+  3FF8AECFAC1ACCB6396EA040 = { isa = "XCBuildConfiguration"; name = "Debug"; buildSettings = { SDKROOT = "iphoneos"; IPHONEOS_DEPLOYMENT_TARGET = "27.3"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG"; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; };
+  0F0CF11D5415F4976D6859D3 = { isa = "XCBuildConfiguration"; name = "Release"; buildSettings = { SDKROOT = "iphoneos"; IPHONEOS_DEPLOYMENT_TARGET = "27.3"; }; };
+  500E4912C3A34C54D50E768E = { isa = "XCConfigurationList"; buildConfigurations = ( "3FF8AECFAC1ACCB6396EA040", "0F0CF11D5415F4976D6859D3" ); defaultConfigurationName = "Release"; defaultConfigurationIsVisible = "0"; };
+  E4C664B0F05339216DB15C8E = { isa = "XCBuildConfiguration"; name = "Debug"; buildSettings = { PRODUCT_NAME = "klass"; PRODUCT_BUNDLE_IDENTIFIER = "app.klass.lecture"; ALWAYS_SEARCH_USER_PATHS = "NO"; SWIFT_VERSION = "5.0"; TARGETED_DEVICE_FAMILY = "1,2"; INFOPLIST_FILE = "Klass/Info.plist"; ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon"; CODE_SIGN_STYLE = "Automatic"; MARKETING_VERSION = "0.1.14"; CURRENT_PROJECT_VERSION = "15"; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG"; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; };
+  3A34EFEA5C6B2DB019DB9507 = { isa = "XCBuildConfiguration"; name = "Release"; buildSettings = { PRODUCT_NAME = "klass"; PRODUCT_BUNDLE_IDENTIFIER = "app.klass.lecture"; ALWAYS_SEARCH_USER_PATHS = "NO"; SWIFT_VERSION = "5.0"; TARGETED_DEVICE_FAMILY = "1,2"; INFOPLIST_FILE = "Klass/Info.plist"; ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon"; CODE_SIGN_STYLE = "Automatic"; MARKETING_VERSION = "0.1.14"; CURRENT_PROJECT_VERSION = "15"; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; }; };
+  C5DCAFD13A70DB864DE8FD56 = { isa = "XCConfigurationList"; buildConfigurations = ( "E4C664B0F05339216DB15C8E", "3A34EFEA5C6B2DB019DB9507" ); defaultConfigurationName = "Release"; defaultConfigurationIsVisible = "0"; };
+  34A04005BCAF206EEC990BD9 = { isa = "PBXNativeTarget"; buildConfigurationList = "C5DCAFD13A70DB864DE8FD56"; buildPhases = ( "FC51F675CFA04504BC9B299A", "A08C54AF8A42B43E05313183" ); buildRules = (  ); dependencies = (  ); name = "klass"; productName = "klass"; productReference = "A8792157CB4F27FB949C035F"; productType = "com.apple.product-type.application"; };
+  244210E48437B6556980A702 = { isa = "PBXProject"; buildConfigurationList = "500E4912C3A34C54D50E768E"; compatibilityVersion = "Xcode 14.0"; developmentRegion = "zh-Hans"; knownRegions = ( "zh-Hans", "Base", "en" ); mainGroup = "4813494D137E1631BBA301D5"; productRefGroup = "0A3E27B8CA818264D75C8D81"; projectDirPath = ""; projectRoot = ""; targets = ( "34A04005BCAF206EEC990BD9" ); };
+}; rootObject = 244210E48437B6556980A702; }

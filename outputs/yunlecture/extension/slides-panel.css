@@ -1,0 +1,25 @@
+/* 课件提取页专用样式，通用部分见 pages.css。 */
+.source-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; margin-top: 8px; }
+.local { display: grid; gap: 4px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+#online[hidden] + .local { margin-top: 6px; padding-top: 0; border-top: 0; }
+.preview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 10px 0; }
+.preview:has(#crop-preview:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+#crop-figure { margin: 0; }
+video, canvas { display: block; width: 100%; max-height: 52vh; object-fit: contain; border-radius: 12px; background: #0b0d11; }
+details { margin: 10px 0; }
+.crops { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.crops label { display: grid; gap: 4px; font-size: 13px; }
+.crops input { width: 6em; }
+.frame-tools { margin-top: 4px; }
+.frame-tools button { min-height: 30px; padding: 3px 11px; font-size: 13px; }
+#frame-count { color: var(--quiet); font-size: 13px; }
+ol#frames { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+#frames li { min-width: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--raised); }
+#frames li:has(input:checked) { border-color: var(--accent-strong); box-shadow: 0 0 0 1px var(--accent-strong); }
+#frames li:not(:has(input:checked)) img { opacity: .45; }
+#frames label { display: flex; align-items: center; gap: 8px; padding: 7px 9px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+#frames img { display: block; width: 100%; height: 110px; object-fit: contain; background: #0b0d11; }
+@media (max-width: 640px) {
+  .source-row { grid-template-columns: minmax(0, 1fr); }
+  .preview:has(#crop-preview:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+}

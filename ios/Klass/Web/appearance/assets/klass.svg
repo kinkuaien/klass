@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>klass classroom chalkboard</title>
+  <rect x="1" y="1" width="30" height="30" rx="7" fill="#153e36"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 6h16a2 2 0 0 1 2 2v13H6V8a2 2 0 0 1 2-2Z" stroke="#eaf8ee" stroke-width="1.8"/>
+    <path d="M13 10v7.5m0-2.5 5-4m-3.6 2.9 4 3.6" stroke="#eaf8ee" stroke-width="1.9"/>
+    <path d="M5 24h22" stroke="#9de6bd" stroke-width="1.8"/>
+  </g>
+</svg>

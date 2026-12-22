@@ -1,0 +1,12 @@
+{
+  "name": "klass-ios-web-preview",
+  "private": true,
+  "description": "用 Chrome 按 iPhone / iPad 尺寸检查注入后的网页层（本地模拟课程，不连接学校站点）",
+  "scripts": {
+    "check": "node check.cjs",
+    "shots": "node check.cjs ../../截图"
+  },
+  "devDependencies": {
+    "playwright": "1.58.2"
+  }
+}

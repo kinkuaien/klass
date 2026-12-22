@@ -1,0 +1,613 @@
+/* klass iOS 专属样式。Browser.swift 把它追加在每条注入路由的 CSS 之后，所以同等优先级时覆盖共享样式。
+   共享的桌面扩展样式在 outputs/yunlecture/extension；这里只写手机和 iPad 需要的差异，重新生成网页资源不会覆盖本文件。
+
+   断点：
+   - ≤1000px：iPad 竖屏、分屏、iPhone 横屏以外的窄窗口 —— 回放页单栏，课时目录变成横向课时条
+   - ≤700px：iPhone 竖屏、iPad 1/3 分屏 —— 首页单列大图、工具栏和资料栏紧凑排列
+   - 横屏且高度 ≤500px：iPhone 横屏 —— 播放器在左、资料栏在右 */
+
+html { background: var(--ynlv-page-bg, Canvas); -webkit-text-size-adjust: 100%; }
+html[data-klass-mobile] { -webkit-tap-highlight-color: transparent; }
+.mobile_navigation { display: none !important; }
+
+/* ---------- 首页：单列大图课程卡（iPhone 一列，iPad 两到三列） ---------- */
+html[data-klass-home="catalog"] { --klass-home-cover: 100%; }
+html[data-klass-home="catalog"] #main.container {
+  width: auto !important;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding: 0 max(16px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+html[data-klass-home="catalog"] #main .course_list > .el-row:has(.course_back_card) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+  padding-block: 8px;
+}
+html[data-klass-home="catalog"] #main .course_back_card {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto auto;
+  row-gap: 4px;
+  height: 100%;
+  min-height: 0;
+  padding: 0 0 14px;
+  overflow: hidden;
+  border: 1px solid var(--klass-home-line);
+  border-radius: calc(var(--klass-home-radius, 12px) + 4px);
+  background: var(--klass-home-surface);
+  box-shadow: 0 1px 2px #1923330d, 0 6px 18px #1923330a;
+}
+html[data-klass-home="catalog"] #main .course_back_card .cover,
+html[data-klass-home="catalog"] #main .course_back_card:not(:has(.cover))::before {
+  grid-column: 1;
+  grid-row: 1;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 8px;
+  border-radius: 0;
+}
+html[data-klass-home="catalog"] #main .course_back_card:not(:has(.cover))::after {
+  grid-column: 1;
+  grid-row: 1;
+  place-self: center;
+  width: 16px;
+  height: 20px;
+  margin: 0 0 8px 4px;
+}
+html[data-klass-home="catalog"] #main .course_back_card:not(:has(.cover))::before {
+  background: radial-gradient(circle at center, #0d1a2ec7 27px, transparent 28px),
+    repeating-linear-gradient(130deg, transparent 0 22px, #ffffff10 23px 24px),
+    linear-gradient(135deg, #2f7186, #22385a);
+}
+html[data-klass-home="catalog"] #main .course_back_card:nth-child(3n+2):not(:has(.cover))::before,
+html[data-klass-home="catalog"] #main .el-col:nth-child(3n+2) .course_back_card:not(:has(.cover))::before {
+  background: radial-gradient(circle at center, #0d1a2ec7 27px, transparent 28px),
+    repeating-linear-gradient(130deg, transparent 0 22px, #ffffff10 23px 24px),
+    linear-gradient(135deg, #4f6e98, #243253);
+}
+html[data-klass-home="catalog"] #main .el-col:nth-child(3n) .course_back_card:not(:has(.cover))::before {
+  background: radial-gradient(circle at center, #0d1a2ec7 27px, transparent 28px),
+    repeating-linear-gradient(130deg, transparent 0 22px, #ffffff10 23px 24px),
+    linear-gradient(135deg, #736389, #292c50);
+}
+html[data-klass-home="catalog"] #main .course_back_card :is(.educational_icon, .course_name, .course_back_info) {
+  grid-column: 1;
+  padding-inline: 16px !important;
+}
+html[data-klass-home="catalog"] #main .course_back_card .course_name { grid-row: 2; padding-block: 0 !important; }
+html[data-klass-home="catalog"] #main .course_back_card .course_back_info { grid-row: 3; }
+html[data-klass-home="catalog"] #main .course_back_card .educational_icon {
+  grid-row: 4;
+  justify-self: start;
+  margin: 4px 16px 0 !important;
+  padding: 2px 8px !important;
+  border-radius: 999px;
+  color: var(--klass-home-link);
+  background: color-mix(in oklab, var(--klass-home-accent) 12%, var(--klass-home-surface));
+  font-size: 12px;
+}
+html[data-klass-home="catalog"] #main .course_back_card .course_name .title {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-decoration: none;
+}
+/* 整张卡可点：标题链接的点击区域铺满卡片，VoiceOver 仍只读到课程名一个链接。 */
+html[data-klass-home="catalog"] #main .course_back_card .course_name .title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+html[data-klass-home="catalog"] #main .course_back_card .info_row {
+  gap: 2px 14px;
+  font-size: 14px;
+}
+html[data-klass-home="catalog"] #main .course_back_card .info_col:first-child {
+  color: var(--klass-home-ink);
+  font-weight: 600;
+}
+html[data-klass-home="catalog"] #main .course_back_card:active { transform: scale(.99); }
+
+/* 课程直录播（统一平台）和「我的课程」卡片同样改为大图在上、文字在下。 */
+html[data-klass-home="recordings"] .onlineClassroom .courseList {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+html[data-klass-home="recordings"] .onlineClassroom .courseList .courseCard:not(.sufeCourseCard) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  padding: 0 0 14px;
+  overflow: hidden;
+  border: 1px solid var(--klass-home-line);
+  border-radius: calc(var(--klass-home-radius, 12px) + 4px);
+  background: var(--klass-home-surface);
+}
+html[data-klass-home="recordings"] .onlineClassroom .courseCard:not(.sufeCourseCard)::before {
+  grid-row: 1;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 8px;
+  border-radius: 0;
+}
+html[data-klass-home="recordings"] .onlineClassroom .courseCard:not(.sufeCourseCard)::after {
+  grid-row: 1;
+  place-self: center;
+  margin: 0 0 8px 4px;
+}
+html[data-klass-home="recordings"] .onlineClassroom .courseCard:not(.sufeCourseCard) :is(.header, .item_content) {
+  grid-column: 1;
+  padding-inline: 16px;
+}
+html[data-klass-home] :is(.stu_course_info_wrapper, .course_block > .el-row):has(> .cd_course_container, > * > .course_card) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+html[data-klass-home] :is(.my_course_box, .course_block .course_card) {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 0 14px;
+  overflow: hidden;
+  border: 1px solid var(--klass-home-line);
+  border-radius: calc(var(--klass-home-radius, 12px) + 4px);
+  background: var(--klass-home-surface) !important;
+}
+html[data-klass-home] :is(.my_course_box .img-container, .course_block .course_card .cover_box) {
+  height: auto !important;
+  border-radius: 0;
+}
+html[data-klass-home] :is(.my_course_box .detail_box, .course_block .course_card .course_content) {
+  padding-inline: 16px !important;
+}
+
+/* ---------- 首页顶部：搜索、导航与筛选（单手可及，筛选默认折叠） ---------- */
+html[data-klass-home="catalog"][data-klass-catalog-nav] #app > .tabs_view {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+html[data-klass-home="catalog"] .klass-catalog-nav :is(a, button, summary),
+html[data-klass-home="catalog"] .klass-catalog-filter button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+html[data-klass-home="catalog"] .klass-catalog-nav { font-size: 15px; }
+html[data-klass-home="catalog"] .klass-catalog-filter { font-size: 14px; padding-block: 12px 6px; }
+html[data-klass-home="catalog"] .klass-catalog-types button { min-height: 38px; padding-inline: 14px; }
+html[data-klass-home="catalog"] .klass-catalog-semester { margin-inline-start: auto; }
+html[data-klass-home="catalog"] #head_container .right_view > .search_box :is(input, .el-input__inner) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 14px;
+  border: 1px solid var(--klass-home-line);
+  border-radius: 12px;
+  color: var(--klass-home-ink);
+  background: color-mix(in oklab, var(--klass-home-ink) 5%, var(--klass-home-surface));
+  font-size: 16px; /* 16px 以上 iOS 聚焦时不会自动放大页面 */
+}
+@media (max-width: 949px) {
+  html[data-klass-home="catalog"][data-klass-catalog-nav] #head_container {
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "logo nav user" "search search search";
+    align-items: center;
+    gap: 6px 10px;
+    height: auto !important;
+    padding: 8px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)) !important;
+  }
+  html[data-klass-home="catalog"][data-klass-catalog-nav] #head_container .logo_box { grid-area: logo; }
+  html[data-klass-home="catalog"][data-klass-catalog-nav] #head_container .nav_view { grid-area: nav; min-width: 0; }
+  html[data-klass-home="catalog"][data-klass-catalog-nav] #head_container .right_view { display: contents !important; }
+  html[data-klass-home="catalog"][data-klass-catalog-nav] #head_container .right_view > .search_box {
+    grid-area: search;
+    width: 100% !important;
+    margin: 0 !important;
+  }
+  html[data-klass-home="catalog"][data-klass-catalog-nav] #head_container .right_view > .search_box :is(input, .el-input__inner) {
+    box-sizing: border-box;
+    width: 100%;
+    padding-inline: 14px;
+    border: 1px solid var(--klass-home-line);
+    border-radius: 12px;
+    color: var(--klass-home-ink);
+    background: color-mix(in oklab, var(--klass-home-ink) 5%, var(--klass-home-surface));
+  }
+  html[data-klass-home="catalog"][data-klass-catalog-nav] #head_container :is(.user_info_dropdown, .login_btn) {
+    grid-area: user;
+    max-width: 30vw;
+    overflow: hidden;
+    color: var(--klass-home-muted);
+    font-size: 13px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  html[data-klass-home="catalog"] .klass-catalog-nav { overflow-x: auto; scrollbar-width: none; }
+}
+
+/* 空列表 */
+.klass-empty-list {
+  grid-column: 1 / -1;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 24px auto;
+  padding: 28px 20px;
+  max-width: 520px;
+  border: 1px dashed var(--klass-home-line, #d0d7e2);
+  border-radius: 18px;
+  color: var(--klass-home-muted, #526178);
+  background: var(--klass-home-surface, #fff);
+  text-align: center;
+}
+.klass-empty-list h2 { margin: 0; color: var(--klass-home-ink, #192333); font-size: 18px; }
+.klass-empty-list p { margin: 0; font-size: 14px; line-height: 1.6; }
+.klass-empty-list div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; }
+.klass-empty-list button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--klass-home-line, #d0d7e2);
+  border-radius: 999px;
+  color: var(--klass-home-ink, #192333);
+  background: transparent;
+  font: 600 15px/1 system-ui, sans-serif;
+}
+.klass-empty-list button:first-child:not([hidden]) {
+  border-color: transparent;
+  color: #fff;
+  background: color-mix(in oklab, var(--klass-home-accent, #00a1d6) 55%, #0b1020);
+}
+.klass-empty-list button[hidden] { display: none; }
+
+/* ---------- 回放页：触控尺寸 ---------- */
+html[data-ynlv-ynu] [data-ynlv-sidebar] .left-tabs {
+  flex-wrap: nowrap !important;
+  justify-content: flex-start !important;
+  gap: 4px !important;
+  overflow-x: auto !important;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .left-tabs .tab-item {
+  box-sizing: border-box;
+  position: relative !important;
+  flex: 1 0 auto !important;
+  width: auto !important;
+  min-width: max-content !important;
+  max-width: none !important;
+  min-height: 40px;
+  padding-inline: 10px !important;
+  white-space: nowrap !important;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] [data-ynlv-timecode],
+html[data-ynlv-ynu] [data-ynlv-sidebar] .voice_text_list_content .paragraph > .point_in {
+  min-height: 28px;
+  min-width: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .voice_search_wrapper :is(input, .el-input__inner) { min-height: 40px; font-size: 16px; }
+html[data-ynlv-ynu] .klass-transcript-actions > button { min-height: 40px; }
+
+/* ---------- 回放页：≤1000px 单栏，播放器优先，课时目录变成横向课时条 ---------- */
+@media (max-width: 1000px) {
+  html[data-ynlv-ynu] [data-ynlv-stage] {
+    box-sizing: border-box;
+    width: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    padding: 10px max(12px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) !important;
+  }
+  html[data-ynlv-ynu] [data-ynlv-stage-main] {
+    order: 0;
+    display: flex !important;
+    flex-direction: column;
+    gap: 10px;
+    width: 100% !important;
+    max-width: 100%;
+    margin-inline: 0 !important;
+  }
+  html[data-ynlv-ynu] [data-ynlv-directory] { order: 1; width: auto !important; min-width: 0; }
+  html[data-ynlv-ynu] [data-ynlv-sidebar] { order: 2; width: auto !important; max-width: none !important; }
+  html[data-ynlv-ynu] [data-ynlv-directory] .menu_drawer_body {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 10px 0 12px !important;
+  }
+  html[data-ynlv-ynu] [data-ynlv-directory] .menu_title { padding: 0 14px 8px !important; font-size: 13px; }
+  html[data-ynlv-ynu] [data-ynlv-stage] [data-ynlv-directory] .toggle-collapse-btn { display: none !important; }
+  html[data-ynlv-ynu] [data-ynlv-directory] .left_menu_sufe > .el-menu {
+    display: flex !important;
+    align-items: stretch;
+    gap: 8px;
+    padding: 2px 14px 4px !important;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 14px;
+    scrollbar-width: none;
+  }
+  html[data-ynlv-ynu] [data-ynlv-directory] .left_menu_sufe > .el-menu::-webkit-scrollbar { display: none; }
+  html[data-ynlv-ynu] [data-ynlv-directory] .el-submenu {
+    display: flex !important;
+    align-items: stretch;
+    gap: 8px;
+    flex: none;
+  }
+  html[data-ynlv-ynu] [data-ynlv-directory] .el-submenu > .el-menu { display: flex !important; gap: 8px; }
+  html[data-ynlv-ynu] [data-ynlv-directory] .el-submenu:not(.is-opened) > .el-menu { display: none !important; }
+  html[data-ynlv-ynu] [data-ynlv-directory] .el-submenu__title {
+    display: flex !important;
+    align-items: center;
+    height: auto !important;
+    min-height: 52px;
+    padding: 0 4px 0 0 !important;
+    writing-mode: horizontal-tb;
+    font-size: 12px !important;
+    white-space: nowrap;
+  }
+  html[data-ynlv-ynu] [data-ynlv-directory] .el-submenu__title .el-submenu__icon-arrow { display: none; }
+  html[data-ynlv-ynu] [data-ynlv-directory] .el-menu-item {
+    display: flex !important;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    flex: none;
+    height: auto !important;
+    min-height: 52px;
+    margin: 0 !important;
+    padding: 6px 14px !important;
+    border: 1px solid var(--ynlv-line, #dce1e7);
+    border-radius: 14px !important;
+    line-height: 1.35 !important;
+    white-space: nowrap;
+    scroll-snap-align: start;
+  }
+  html[data-ynlv-ynu] [data-ynlv-directory] .el-menu-item.is-active {
+    border-color: color-mix(in oklab, var(--ynlv-accent) 55%, transparent);
+    box-shadow: none !important;
+  }
+  html[data-ynlv-ynu] [data-ynlv-directory] .el-menu-item.is-active::after {
+    position: static !important;
+    margin: 2px 0 0 !important;
+    transform: none !important;
+  }
+  html[data-ynlv-ynu] [data-ynlv-player] {
+    box-sizing: border-box;
+    width: 100% !important;
+    max-width: 100%;
+    margin-inline: 0 !important;
+  }
+  html[data-ynlv-ynu] [data-ynlv-player] video {
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    object-fit: contain !important;
+  }
+  html[data-ynlv-ynu] [data-ynlv-player] [data-klass-feed-caption] {
+    display: block;
+    padding-block: 4px;
+    color: #f3f6fb !important;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  html[data-ynlv-ynu] [data-ynlv-player] [data-klass-feed-preview] {
+    min-width: 0;
+    min-height: 44px;
+  }
+  html[data-ynlv-ynu] [data-ynlv-sidebar] { height: auto !important; max-height: none !important; }
+  html[data-ynlv-ynu] [data-ynlv-sidebar] .panel-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--ynlv-surface, #fff);
+  }
+  html[data-ynlv-ynu] [data-ynlv-sidebar] :is(.panel-content, .panel-container) { overflow: visible !important; height: auto !important; }
+}
+
+/* 回放只保留目录和课程标题。 */
+#chat_gpt_btn,
+html[data-klass-mobile="catalog"] #main .course_back_card .collect {
+  display: none !important;
+}
+.klass-replay-heading {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 10px;
+  background: var(--ynlv-surface, Canvas);
+  border: 1px solid var(--ynlv-line, #dce1e7);
+  border-radius: var(--ynlv-radius, 12px);
+  box-shadow: var(--ynlv-shadow);
+}
+html[data-ynlv-focus] .klass-replay-heading { display: none !important; }
+.klass-replay-heading .klass-course-title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ynlv-fg, CanvasText);
+  font-size: 17px;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.klass-replay-heading button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: none;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ynlv-link, #1c5872);
+  font: 650 14px/1 system-ui, sans-serif;
+}
+.klass-replay-heading button[hidden] { display: none; }
+.klass-replay-heading button:active { background: var(--ynlv-selected, #e5f3f8); }
+@media (max-width: 1000px) {
+  [data-klass-directory-open] .menu_drawer_body { display: block !important; }
+}
+.klass-replay-heading svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+[data-klass-duplicate-directory] { display: none !important; }
+
+.player_box_container [data-klass-feeds-collapsed="tabs"],
+.player_box_container [data-klass-feeds-collapsed="group"] > .player_item:not([data-sort="0"]) {
+  display: none !important;
+}
+.player_box_container [data-klass-feeds-collapsed="group"] { display: block !important; }
+.player_box_container [data-klass-feeds-collapsed="group"] > .player_item[data-sort="0"] {
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+}
+.klass-feed-toggle {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  gap: 8px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--ynlv-radius, 12px);
+  background: var(--ynlv-surface, Canvas);
+  color: var(--ynlv-link, #1c5872);
+  font: 650 14px/1.3 system-ui, sans-serif;
+  text-align: start;
+}
+.klass-feed-toggle svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.klass-feed-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.klass-feed-toggle:focus-visible { outline: 2px solid #9adef4; outline-offset: -2px; }
+.player_box_container .player_tabs_item .tab_name { color: #f3f6fb !important; }
+
+/* ≤700px：两路画面上下排列，屏幕画面在上（读课件最常用）。 */
+@media (max-width: 700px) {
+  /* 原站顶部导航在手机上放不下；返回、课堂首页和原站入口由原生顶栏提供（长按「课堂首页」）。 */
+  html[data-ynlv-ynu]:not([data-ynlv-header-mode="native"]) [data-ynlv-header] { display: none !important; }
+  html[data-ynlv-ynu] [data-ynlv-player][data-ynlv-feeds] {
+    display: flex !important;
+    flex-direction: column;
+    gap: 6px !important;
+    padding: 6px !important;
+  }
+  html[data-ynlv-ynu] [data-ynlv-player][data-ynlv-feeds] > .video_item { width: 100% !important; align-self: stretch !important; }
+  html[data-ynlv-ynu] [data-ynlv-player][data-ynlv-feeds] > [data-ynlv-feed-label*="屏幕"] { order: -1; }
+  html[data-ynlv-ynu] [data-ynlv-sidebar] .voice_text_list_content .paragraph { padding: 10px 8px !important; font-size: 16px; }
+}
+
+/* iPhone 横屏：播放器在左，资料栏在右独立滚动，课时条放在播放器下方。 */
+@media (orientation: landscape) and (max-height: 500px) {
+  html[data-ynlv-ynu] [data-ynlv-stage] {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    padding-top: 8px !important;
+  }
+  html[data-ynlv-ynu] [data-ynlv-stage-main] { grid-column: 1; grid-row: 1; }
+  html[data-ynlv-ynu] [data-ynlv-directory] { grid-column: 1; grid-row: 2; }
+  html[data-ynlv-ynu] [data-ynlv-sidebar] {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    position: sticky;
+    top: 8px;
+    height: calc(100dvh - 16px - env(safe-area-inset-bottom)) !important;
+    max-height: none !important;
+    overflow: hidden;
+  }
+  html[data-ynlv-ynu] [data-ynlv-sidebar] .panel-content { overflow-y: auto !important; height: auto !important; flex: 1; }
+}
+
+/* ---------- 全屏播放 ---------- */
+html.klass-full-open, html.klass-full-open body { overflow: hidden !important; }
+.klass-full {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  background: #000;
+  isolation: isolate;
+  color-scheme: dark;
+}
+.klass-full > video {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  border-radius: 0 !important;
+  object-fit: cover !important;
+}
+.klass-full.klass-contain > video { object-fit: contain !important; }
+.klass-full-actions {
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  /* 左侧至少留 28px，避开屏幕边缘返回手势的起点；上下左右都避开刘海和圆角。 */
+  inset: 0 0 auto 0;
+  padding: calc(env(safe-area-inset-top) + 8px) max(16px, env(safe-area-inset-right)) 28px max(28px, env(safe-area-inset-left));
+  background: linear-gradient(#000000b3, #00000059 60%, transparent);
+  transition: opacity .25s, transform .25s;
+}
+.klass-full.klass-full-idle .klass-full-actions { opacity: 0; transform: translateY(-8px); pointer-events: none; }
+.klass-full-spacer { flex: 1; }
+.klass-full-actions button {
+  min-height: 44px;
+  padding: 0 14px;
+  color: #fff;
+  background: #1c242ed9;
+  border: 1px solid #ffffff38;
+  border-radius: 999px;
+  font: 600 15px/1 system-ui, -apple-system, sans-serif;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.klass-full-actions .klass-full-exit::before { content: "‹ "; font-size: 18px; }
+.klass-full-actions button[aria-pressed="true"] { color: #08141b; background: #e9f6fb; border-color: transparent; }
+.klass-full-feeds {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: #1c242ed9;
+  border: 1px solid #ffffff38;
+}
+.klass-full-feeds button { border: 0; background: transparent; min-height: 40px; }
+@media (max-width: 520px) {
+  .klass-full-actions { gap: 6px; }
+  .klass-full-actions button { padding: 0 11px; font-size: 14px; }
+  .klass-full-spacer { flex-basis: 0; }
+  .klass-full-feeds { order: 3; flex-basis: 100%; justify-content: center; gap: 8px; padding: 0; border: 0; background: none; }
+  .klass-full-feeds button { background: #1c242ed9; border: 1px solid #ffffff38; }
+}

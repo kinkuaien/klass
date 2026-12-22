@@ -1,0 +1,14 @@
+/* 保存页专用样式，通用部分见 pages.css。 */
+.files-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+#summary { color: var(--quiet); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+#files { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.file { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); }
+.file-name { font-weight: 600; overflow-wrap: anywhere; }
+.file-detail { grid-column: 1 / -1; color: var(--quiet); font-size: 13px; font-variant-numeric: tabular-nums; }
+.file-detail:empty { display: none; }
+.file-state { padding: 0 9px; border-radius: 99px; font-size: 12px; font-weight: 650; line-height: 22px; white-space: nowrap; color: var(--quiet); background: var(--fill-hover); }
+.file[data-state="saving"] .file-state { color: #fff; background: var(--accent-strong); }
+.file[data-state="done"] .file-state { color: var(--ok-fg); background: var(--ok-bg); }
+.file[data-state="failed"] .file-state { color: var(--error-fg); background: var(--error-bg); }
+.file[data-state="stopped"] .file-state { color: var(--warn-fg); background: var(--warn-bg); }
+.file[data-state="done"] { border-color: color-mix(in oklab, var(--ok-fg) 30%, transparent); }

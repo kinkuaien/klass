@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "klass",
+  "version": "0.14.5",
+  "minimum_chrome_version": "116",
+  "description": "美化云大学堂课程首页和回放，下载录像、课件与转录",
+  "permissions": [
+    "activeTab",
+    "tabCapture",
+    "offscreen",
+    "downloads",
+    "contextMenus",
+    "storage"
+  ],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "icons": {
+    "16": "icons/klass-16.png",
+    "32": "icons/klass-32.png",
+    "48": "icons/klass-48.png",
+    "128": "icons/klass-128.png"
+  },
+  "action": {
+    "default_icon": {
+      "16": "icons/klass-16.png",
+      "32": "icons/klass-32.png"
+    },
+    "default_title": "点击录制当前回放，再点一次停止并保存"
+  },
+  "content_scripts": [{
+    "matches": ["https://course.ynu.edu.cn/learn/*"],
+    "css": ["appearance/page.css", "appearance/ynu.css", "appearance/home.css"],
+    "js": ["lessons.js", "transcript.js", "replay-materials.js", "appearance/preferences.js", "appearance/player.js", "appearance/interface.js", "appearance/start.js", "appearance/home.js"],
+    "run_at": "document_idle"
+  }, {
+    "matches": ["https://course.ynu.edu.cn/unifiedplatform/*"],
+    "css": ["appearance/home.css"],
+    "js": ["appearance/preferences.js", "appearance/home.js"],
+    "run_at": "document_idle"
+  }],
+  "web_accessible_resources": [{
+    "matches": ["https://course.ynu.edu.cn/*"],
+    "resources": ["study-panel.html", "appearance/interface.css", "appearance/assets/klass.svg", "appearance/assets/*.webp", "appearance/assets/*.woff2"]
+  }]
+}

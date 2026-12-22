@@ -1,0 +1,12 @@
+{
+  "name": "klass-preview",
+  "private": true,
+  "scripts": {
+    "preview": "node replay.cjs",
+    "test": "node replay.cjs --smoke && node home.cjs",
+    "shots": "node shots.cjs screenshots"
+  },
+  "devDependencies": {
+    "playwright": "1.58.2"
+  }
+}

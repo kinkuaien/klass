@@ -1,0 +1,381 @@
+/* 云大学堂回放页：顶部、左侧课时目录、播放器、右侧资料栏作为一个整体排版。
+   只在 html[data-ynlv-ynu] 时生效；关闭外观后 player.js 会移除这些标记，页面恢复原样。 */
+html[data-ynlv-ynu] #main {
+  background: transparent !important;
+}
+
+html[data-ynlv-ynu] [data-ynlv-stage] {
+  --ynlv-card: color-mix(in oklab, var(--ynlv-fg) 4%, var(--ynlv-surface));
+  --ynlv-track: color-mix(in oklab, var(--ynlv-fg) 6%, var(--ynlv-surface));
+  --ynlv-selected: color-mix(in oklab, var(--ynlv-accent) 13%, var(--ynlv-surface));
+  --ynlv-chip: color-mix(in oklab, var(--ynlv-accent) 11%, var(--ynlv-surface));
+  --color-primary: var(--ynlv-link);
+  gap: 12px;
+}
+html[data-ynlv-ynu][data-ynlv-dark] [data-ynlv-stage] {
+  --ynlv-selected: color-mix(in oklab, var(--ynlv-accent) 20%, var(--ynlv-surface));
+  --ynlv-chip: color-mix(in oklab, var(--ynlv-accent) 18%, var(--ynlv-surface));
+}
+
+/* ---------- 顶部 ---------- */
+html[data-ynlv-ynu]:not([data-ynlv-header-mode="native"]) [data-ynlv-header] {
+  --color-primary: var(--ynlv-link);
+  --color-blank: var(--ynlv-fg);
+  --color-gray: var(--ynlv-muted);
+  border-radius: 0 !important;
+  border-width: 0 0 1px !important;
+  border-style: solid !important;
+}
+
+html[data-ynlv-ynu] [data-ynlv-stage-main] { min-inline-size: 0; }
+
+/* 课程标题条 */
+html[data-ynlv-ynu] [data-ynlv-stage-main] .header_box {
+  color: var(--ynlv-fg) !important;
+  background-color: var(--ynlv-surface) !important;
+  border: 1px solid var(--ynlv-line);
+  border-radius: var(--ynlv-radius);
+  box-shadow: var(--ynlv-shadow);
+  padding: 0.7rem 0.95rem;
+  gap: 0.35rem 0.75rem;
+  flex-wrap: wrap;
+}
+html[data-ynlv-ynu] [data-ynlv-stage-main] .header_box :where(span, div, p) {
+  color: var(--ynlv-muted) !important;
+}
+html[data-ynlv-ynu] [data-ynlv-stage-main] .header_box :is([class*="title"], [class*="name"], [class*="course"], h1, h2, [data-ynlv-course-title]) {
+  color: var(--ynlv-fg) !important;
+}
+html[data-ynlv-ynu] [data-ynlv-course-title] {
+  flex: none !important;
+  width: auto !important;
+  max-width: 100% !important;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- 左侧课时目录 ---------- */
+html[data-ynlv-ynu] [data-ynlv-directory] :is(.menu_drawer_body, .left_menu_sufe) {
+  color: var(--ynlv-fg) !important;
+  background: var(--ynlv-surface) !important;
+  border-color: var(--ynlv-line) !important;
+}
+html[data-ynlv-ynu] [data-ynlv-directory] .menu_drawer_body {
+  border: 1px solid var(--ynlv-line);
+  border-radius: var(--ynlv-radius);
+  box-shadow: var(--ynlv-shadow);
+  scrollbar-width: thin;
+  scrollbar-color: var(--ynlv-line) transparent;
+}
+html[data-ynlv-ynu] [data-ynlv-directory] .menu_drawer_body :where(div, span, p, button, i, a) {
+  color: var(--ynlv-fg) !important;
+}
+html[data-ynlv-ynu] [data-ynlv-directory] :is(.el-menu, .el-submenu, .el-submenu__title, .el-menu-item) {
+  color: var(--ynlv-fg) !important;
+  background: transparent !important;
+  border-color: var(--ynlv-line) !important;
+}
+html[data-ynlv-ynu] [data-ynlv-directory] .el-submenu__title,
+html[data-ynlv-ynu] [data-ynlv-directory] .el-submenu__title :where(span, div, i) {
+  color: var(--ynlv-muted) !important;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+html[data-ynlv-ynu] [data-ynlv-directory] .el-menu-item {
+  position: relative;
+  height: auto !important;
+  min-height: 38px;
+  line-height: 1.45 !important;
+  padding-block: 9px !important;
+  margin: 1px 8px;
+  border-radius: 9px;
+  white-space: normal;
+}
+html[data-ynlv-ynu] [data-ynlv-directory] :is(.el-submenu__title, .el-menu-item):hover {
+  background: var(--ynlv-card) !important;
+}
+/* 当前课时：主题色竖条、浅色底、加粗和「正在播放」标签，深浅色下都能一眼看出。 */
+html[data-ynlv-ynu] [data-ynlv-directory] :is(.el-menu-item.is-active, [aria-current="page"], [aria-selected="true"]) {
+  color: var(--ynlv-link) !important;
+  background: var(--ynlv-selected) !important;
+  box-shadow: inset 3px 0 0 var(--ynlv-accent-strong);
+  font-weight: 700;
+}
+html[data-ynlv-ynu] [data-ynlv-directory] .el-menu-item.is-active::after {
+  content: "正在播放";
+  display: inline-block;
+  margin-inline-start: 8px;
+  padding: 0 7px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 18px;
+  vertical-align: 1px;
+  color: #fff;
+  background: var(--ynlv-accent-strong);
+}
+html[data-ynlv-ynu] [data-ynlv-directory] .el-menu-item.is-active :where(div, span, a, i) {
+  color: var(--ynlv-link) !important;
+}
+html[data-ynlv-ynu] [data-ynlv-directory] .el-menu-item:focus-visible {
+  outline: 2px solid var(--ynlv-link);
+  outline-offset: -2px;
+}
+html[data-ynlv-ynu] [data-ynlv-directory] :is(.is-disabled, [aria-disabled="true"]),
+html[data-ynlv-ynu] [data-ynlv-directory] :is(.is-disabled, [aria-disabled="true"]) :where(div, span, a, i) {
+  color: var(--ynlv-muted) !important;
+}
+html[data-ynlv-ynu] [data-ynlv-stage] :is(.toggle-collapse-btn, .layout-switch-btn) {
+  color: var(--ynlv-link) !important;
+  background: var(--ynlv-surface) !important;
+  border: 1px solid var(--ynlv-line) !important;
+  box-shadow: var(--ynlv-shadow);
+}
+
+/* ---------- 播放器 ---------- */
+html[data-ynlv-ynu] [data-ynlv-player] {
+  background: #000 !important;
+}
+/* 多路画面同时显示时，每路上方标出线路和画面名称。 */
+html[data-ynlv-ynu] [data-ynlv-player][data-ynlv-feeds] {
+  gap: 4px;
+  padding: 4px;
+}
+html[data-ynlv-ynu] [data-ynlv-feed-label]::before {
+  content: attr(data-ynlv-feed-label);
+  display: block;
+  padding: 3px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  color: #d6dae2;
+  background: #0d0f13;
+}
+html[data-ynlv-ynu] [data-ynlv-player][data-ynlv-feeds] [data-ynlv-picture] {
+  max-width: 100%;
+  object-fit: contain;
+}
+
+/* ---------- 右侧资料栏 ---------- */
+html[data-ynlv-ynu] [data-ynlv-sidebar] {
+  --el-bg-color: var(--ynlv-surface);
+  --el-text-color-primary: var(--ynlv-fg);
+  --el-text-color-regular: var(--ynlv-muted);
+  --el-border-color: var(--ynlv-line);
+  --el-fill-color-light: var(--ynlv-card);
+  overflow: hidden;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] :is(.right_panel_sufe_outer, .right_panel_sufe, .panel-toolbar, .panel-content, .panel-container) {
+  color: var(--ynlv-fg) !important;
+  background-color: var(--ynlv-surface) !important;
+  border-color: var(--ynlv-line) !important;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ynlv-line) transparent;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .panel-toolbar {
+  width: 100%;
+  gap: 0.35rem;
+  padding: 8px;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--ynlv-line) !important;
+}
+/* 四个标签做成分段控件：底色轨道 + 当前项白色浮起，窄栏时可横向滑动。 */
+html[data-ynlv-ynu] [data-ynlv-sidebar] .left-tabs {
+  display: flex !important;
+  flex: 1 1 auto;
+  min-width: 0 !important;
+  gap: 2px !important;
+  padding: 3px !important;
+  border-radius: 11px;
+  background: var(--ynlv-track) !important;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .left-tabs .tab-item {
+  flex: 1 0 auto;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 6px 10px !important;
+  border: 0 !important;
+  border-radius: 8px;
+  color: var(--ynlv-muted) !important;
+  background: transparent !important;
+  font-size: 13.5px !important;
+  font-weight: 600;
+  line-height: 1.4 !important;
+  height: auto !important;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .left-tabs .tab-item::after { display: none !important; }
+html[data-ynlv-ynu] [data-ynlv-sidebar] .left-tabs .tab-item:hover {
+  color: var(--ynlv-fg) !important;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .left-tabs .tab-item.active {
+  color: var(--ynlv-link) !important;
+  background: var(--ynlv-surface) !important;
+  box-shadow: 0 1px 2px rgb(16 24 40 / 12%), 0 0 0 1px var(--ynlv-line);
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .left-tabs .tab-item:focus-visible {
+  outline: 2px solid var(--ynlv-link);
+  outline-offset: -2px;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] :is(.layout-switch-btn, .toggle-collapse-btn) {
+  color: var(--ynlv-link) !important;
+  background: var(--ynlv-card) !important;
+  border-color: var(--ynlv-line) !important;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .panel-container :where([class*="summary"], [class*="overview"], [class*="abstract"]) {
+  color: var(--ynlv-fg) !important;
+  border-color: var(--ynlv-line) !important;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] [data-ynlv-study-card] {
+  color: var(--ynlv-fg) !important;
+  background-color: var(--ynlv-card) !important;
+  border: 1px solid var(--ynlv-line) !important;
+  border-radius: calc(var(--ynlv-radius) - 2px);
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] [data-ynlv-study-card] :where(div, h2, h3, p, span, li, a) {
+  color: var(--ynlv-fg) !important;
+  border-color: var(--ynlv-line) !important;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] [data-ynlv-study-card] :where(p, li) {
+  color: color-mix(in oklab, var(--ynlv-fg) 82%, var(--ynlv-surface)) !important;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .panel-container a[href] {
+  color: var(--ynlv-link) !important;
+  font-weight: 600;
+}
+
+/* 时间戳：主题色浅底标签 + 等宽数字，对比度不低于 4.5:1。 */
+html[data-ynlv-ynu] [data-ynlv-sidebar] [data-ynlv-timecode],
+html[data-ynlv-ynu] [data-ynlv-sidebar] [data-ynlv-study-card] [data-ynlv-timecode] {
+  display: inline-block;
+  padding: 0 7px;
+  border-radius: 6px;
+  color: var(--ynlv-link) !important;
+  background: var(--ynlv-chip) !important;
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] [data-ynlv-timecode]:hover {
+  color: #fff !important;
+  background: var(--ynlv-accent-strong) !important;
+}
+
+/* 语音文本：段落间距、行高加大，时间戳和正文分两列对齐。 */
+html[data-ynlv-ynu] [data-ynlv-sidebar] .voice_text_list_content :is(.paragraph) {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 2px !important;
+  padding: 7px 8px;
+  border-radius: 9px;
+  font-size: 14.5px;
+  line-height: 1.75;
+  color: var(--ynlv-fg) !important;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .voice_text_list_content .paragraph > .point_in {
+  flex: none;
+  margin: 0 !important;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .voice_text_list_content .paragraph :where(span) {
+  color: var(--ynlv-fg) !important;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .voice_text_list_content .paragraph:hover {
+  background: var(--ynlv-card);
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .voice_text_list_content .paragraph:is(.active, .is-active, .current, .playing) {
+  background: var(--ynlv-selected);
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .voice_search_wrapper {
+  color: var(--ynlv-fg) !important;
+  background-color: var(--ynlv-surface) !important;
+  border-color: var(--ynlv-line) !important;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .voice_search_wrapper :is(input, .el-input__inner) {
+  color: var(--ynlv-fg) !important;
+  background: var(--ynlv-surface) !important;
+  border: 1px solid color-mix(in oklab, var(--ynlv-fg) 20%, transparent) !important;
+  border-radius: 9px !important;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .voice_search_wrapper :is(input, .el-input__inner)::placeholder {
+  color: var(--ynlv-muted);
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .voice_search_wrapper .el-switch__label {
+  color: var(--ynlv-muted) !important;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .voice_search_wrapper .el-switch__label.is-active,
+html[data-ynlv-ynu] [data-ynlv-sidebar] .voice_search_wrapper .el-switch.is-checked .el-switch__label {
+  color: var(--ynlv-fg) !important;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .voice_search_wrapper .el-switch__core {
+  background-color: color-mix(in oklab, var(--ynlv-fg) 22%, var(--ynlv-surface));
+  border-color: transparent;
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .voice_search_wrapper .el-switch.is-checked .el-switch__core {
+  background-color: var(--ynlv-accent-strong);
+  border-color: var(--ynlv-accent-strong);
+}
+html[data-ynlv-ynu] [data-ynlv-sidebar] .right_panel_resize_handle :where(div, span, button) {
+  background-color: var(--ynlv-card) !important;
+  color: var(--ynlv-link) !important;
+  border-color: var(--ynlv-line) !important;
+}
+
+/* ---------- 专注与侧栏位置 ---------- */
+html[data-ynlv-ynu][data-ynlv-focus] [data-ynlv-directory] { display: none !important; }
+html[data-ynlv-ynu][data-ynlv-focus] [data-ynlv-stage-main] .header_box { display: none !important; }
+html[data-ynlv-ynu][data-ynlv-sidebar-side="left"] [data-ynlv-stage-side] { order: -1; }
+
+/* ---------- 窄窗口：保证整页可以纵向滚动，侧栏不被截断 ---------- */
+@media (max-width: 1000px) {
+  html[data-ynlv-ynu], html[data-ynlv-ynu] body { overflow-y: auto !important; height: auto !important; }
+  html[data-ynlv-ynu] [data-ynlv-stage] { height: auto !important; min-height: 0 !important; }
+  html[data-ynlv-ynu] [data-ynlv-sidebar] .left-tabs .tab-item { flex: 1 0 auto; padding-inline: 8px !important; }
+}
+
+/* ---------- 语音文本里的「下载转录 TXT」（在页面 DOM 中，不在 Shadow DOM） ---------- */
+.voice_text_list > .klass-transcript-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-block: 0 10px;
+  padding: 8px;
+  border: 1px solid var(--ynlv-line, #dce1e7);
+  border-radius: 10px;
+  background: var(--ynlv-card, #f6f8fb);
+  color: var(--ynlv-muted, #566072);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.klass-transcript-actions > button {
+  min-height: 30px;
+  padding: 4px 11px;
+  border: 1px solid var(--ynlv-line, #dce1e7);
+  border-radius: 8px;
+  color: var(--ynlv-link, #0b5a86);
+  background: var(--ynlv-surface, #fff);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.klass-transcript-actions > button.klass-transcript-download {
+  color: #fff;
+  border-color: transparent;
+  background: var(--ynlv-accent-strong, #0b5a86);
+}
+.klass-transcript-actions > button:hover { filter: brightness(1.08); }
+.klass-transcript-actions > button:focus-visible { outline: 2px solid var(--ynlv-link, #0b5a86); outline-offset: 2px; }
+.klass-transcript-status:empty { display: none; }
+.klass-transcript-status { flex: 1 1 140px; }
+.klass-transcript-status[data-tone="ok"] { color: light-dark(#17603a, #8ee6ad); }
+.klass-transcript-status[data-tone="warn"] { color: light-dark(#7f4700, #fcd27a); }

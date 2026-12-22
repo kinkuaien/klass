@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>数据结构 - 云大学堂</title>
+  <!-- 免登录模拟页：类名沿用云大学堂回放页（review_student、menu_drawer、right_panel_container 等），
+       样式只做近似，真实尺寸和交互以登录后的回放页为准。 -->
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 14px/1.6 "Microsoft YaHei", system-ui, sans-serif; background: #f0f2f5; color: #303133; }
+    button, input, textarea { font: inherit; }
+    .tabs_view { display: flex; align-items: center; gap: 18px; height: 56px; padding: 0 20px; background: #fff; border-bottom: 1px solid #e4e7ed; }
+    .tabs_view .logo { font-weight: 700; color: #1f5fa8; }
+    .tabs_view .tab { color: #606266; }
+    .tabs_view .tab.on { color: #1f5fa8; border-bottom: 2px solid #1f5fa8; padding-bottom: 4px; }
+    .tabs_view .user { margin-left: auto; color: #909399; }
+    .review_student { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(260px, 26%); gap: 12px; padding: 12px; }
+    .menu_drawer { position: relative; width: 236px; }
+    .menu_drawer:not(.active) { width: 28px; }
+    .menu_drawer:not(.active) .menu_drawer_body { display: none; }
+    .menu_drawer_body { background: #fff; height: calc(100vh - 92px); overflow: auto; padding: 8px 0; }
+    .menu_title { padding: 4px 16px 8px; font-weight: 700; }
+    .toggle-collapse-btn { position: absolute; top: 8px; right: -14px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid #dcdfe6; background: #fff; cursor: pointer; }
+    .el-menu { list-style: none; margin: 0; padding: 0; }
+    .el-submenu__title { padding: 8px 16px; color: #909399; font-size: 13px; }
+    .el-menu-item { padding: 8px 16px 8px 28px; cursor: pointer; }
+    .el-menu-item.is-active { color: #409eff; }
+    .left_content { min-width: 0; display: grid; gap: 10px; align-content: start; }
+    .header_box { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #fff; }
+    .header_box h1 { font-size: 18px; margin: 0; }
+    .player_box_container { background: #000; position: relative; }
+    .player_box_container video { display: block; width: 100%; max-height: calc(100vh - 170px); background: #000; }
+    .player_box_container.single [data-second-feed] { display: none; }
+    .player_box_container.dual { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); gap: 2px; }
+    .player_box_container.dual .video_item:first-child { align-self: end; }
+    .right_panel_container { min-width: 0; background: #fff; height: calc(100vh - 92px); display: flex; flex-direction: column; }
+    .right_panel_sufe_outer, .right_panel_sufe { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+    .panel-toolbar { display: flex; align-items: center; border-bottom: 1px solid #ebeef5; }
+    .left-tabs { display: flex; overflow-x: auto; }
+    .tab-item { border: 0; background: none; padding: 10px 12px; color: #606266; cursor: pointer; white-space: nowrap; }
+    .tab-item.active { color: #409eff; border-bottom: 2px solid #409eff; }
+    .panel-content { flex: 1; min-height: 0; overflow: auto; }
+    .panel-container { padding: 12px; }
+    .summary_card { background: #f5f7fa; padding: 10px 12px; margin-bottom: 10px; }
+    .summary_card h3 { margin: 4px 0; font-size: 15px; }
+    .summary_card p { margin: 0; color: #606266; }
+    .summary_card .time { color: #909399; font-size: 12px; }
+    .course_attach { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px dashed #dcdfe6; }
+    .voice_text_list { display: flex; flex-direction: column; }
+    .voice_search_wrapper { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .voice_search_box { flex: 1; }
+    .voice_search_box input { width: 100%; padding: 6px 8px; border: 1px solid #dcdfe6; border-radius: 4px; }
+    .el-switch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+    .el-switch__core { width: 34px; height: 18px; border-radius: 9px; background: #dcdfe6; display: inline-block; }
+    .el-switch.is-checked .el-switch__core { background: #409eff; }
+    .voice_text_list .paragraph { margin: 0 0 12px; }
+    .point_in { color: #909399; margin-right: 8px; font-size: 12px; cursor: pointer; }
+    textarea { width: 100%; min-height: 160px; }
+    @media (max-width: 1000px) {
+      .review_student { grid-template-columns: minmax(0, 1fr); }
+      .menu_drawer, .menu_drawer:not(.active) { width: auto; }
+      .menu_drawer_body, .right_panel_container { height: auto; max-height: 60vh; }
+    }
+  </style>
+  <script src="/learn/klass-preview-controls.js" defer></script>
+</head>
+<body>
+<div id="app">
+  <header class="tabs_view"><span class="logo">云大学堂</span><span class="tab">我的课程</span><span class="tab on">课堂直录播</span><span class="tab">学习空间</span><span class="user">同学</span></header>
+  <main id="main">
+    <div class="review_student">
+      <aside class="menu_drawer active">
+        <button class="toggle-collapse-btn" type="button" aria-label="收起目录">‹</button>
+        <div class="menu_drawer_body">
+          <div class="menu_title">课时目录</div>
+          <nav class="left_menu_sufe" aria-label="课时目录">
+            <ul class="el-menu">__MENU__
+            </ul>
+          </nav>
+        </div>
+      </aside>
+      <section class="left_content">
+        <header class="header_box"><h1>数据结构</h1><span>__TOPIC__ · 第 __SECTION__ 节</span><span>主讲 王老师</span></header>
+        <div class="player_box_container __FEEDS__">
+          <div class="video_item"><video controls playsinline preload="metadata" src="/learn/klass-preview.mp4?feed=1"></video></div>
+          <div class="video_item" data-second-feed><video controls playsinline preload="metadata" src="/learn/klass-preview.mp4?feed=2"></video></div>
+        </div>
+      </section>
+      <aside class="right_panel_container">
+        <div class="right_panel_sufe_outer"><div class="right_panel_sufe">
+          <div class="panel-toolbar">
+            <div class="left-tabs" aria-label="课堂资料">
+              <button class="tab-item active" data-panel="summary">本节概要</button><button class="tab-item" data-panel="notes">笔记</button><button class="tab-item" data-panel="questions">智能问答</button><button class="tab-item" data-panel="text">语音文本</button>
+            </div>
+          </div>
+          <div class="panel-content">
+            <div class="panel-container" data-view="summary">
+              <article class="summary_card"><span class="time">00:01</span><h3>二分查找的前提</h3><p>在有序序列中，每次比较中点并缩小一半搜索区间。</p></article>
+              <article class="summary_card"><span class="time">00:06</span><h3>区间如何收缩</h3><p>中点偏大时移动右端，偏小时移动左端，直到区间为空。</p></article>
+              <div class="course_attach">课件附件 <a href="/learn/files/二分查找.pptx" download="二分查找.pptx">二分查找.pptx</a></div>
+            </div>
+            <div class="panel-container" data-view="notes" hidden><label>课堂笔记 <textarea></textarea></label></div>
+            <div class="panel-container" data-view="questions" hidden><p>智能问答页面占位。</p></div>
+            <div class="panel-container" data-view="text" hidden>
+              <div class="voice_text_list">
+                <div class="voice_search_wrapper"><label class="voice_search_box"><input type="search" placeholder="搜索语音文本"></label><span class="el-switch" role="switch" aria-checked="false"><span class="el-switch__core"></span><span class="el-switch__label">纯文本</span></span></div>
+                <div class="voice_text_list_content">
+                  <div class="paragraph"><span class="point_in">00:01</span><span><span slot="reference" data-id="1">先检查数组是否有序。</span></span></div>
+                  <div class="paragraph"><span class="point_in">00:06</span><span><span slot="reference" data-id="2">通过比较中间元素来缩小查找区间。</span></span></div>
+                  <div class="paragraph"><span class="point_in">00:12</span><span><span slot="reference" data-id="3">如果中间元素比目标大，就把右端移到中点左边。</span></span></div>
+                  <div class="paragraph"><span class="point_in">00:19</span><span><span slot="reference" data-id="4">反过来，中点比目标小，就把左端移到中点右边。</span></span></div>
+                  <div class="paragraph"><span class="point_in">00:27</span><span><span slot="reference" data-id="5">区间为空还没找到，说明目标不在数组里。</span></span></div>
+                  <div class="paragraph"><span class="point_in">00:35</span><span><span slot="reference" data-id="6">每一轮都去掉一半元素，所以比较次数是对数级。</span></span></div>
+                  <div class="paragraph"><span class="point_in">00:44</span><span><span slot="reference" data-id="7">写代码时注意中点的取法，避免整数溢出。</span></span></div>
+                  <div class="paragraph"><span class="point_in">00:52</span><span><span slot="reference" data-id="8">下课前请完成课后练习第一题。</span></span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div></div>
+      </aside>
+    </div>
+  </main>
+</div>
+</body>
+</html>

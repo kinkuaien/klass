@@ -1,0 +1,233 @@
+/* The palette, radius, glass filters and shadows are adapted from BewlyBewly (MIT). */
+html[data-ynlv-active] {
+  --ynlv-base: #f2f3f6;
+  --ynlv-surface: #fff;
+  --ynlv-raised: #f7f8fa;
+  --ynlv-fg: #161b26;
+  --ynlv-muted: #566072;
+  --ynlv-line: rgb(22 27 38 / 11%);
+  --ynlv-glass: blur(20px) saturate(170%);
+  --ynlv-alpha: 82%;
+  --ynlv-shadow: 0 1px 2px rgb(16 24 40 / 5%), 0 6px 18px -8px rgb(16 24 40 / 12%);
+  --ynlv-text-font: "YnlZhudouSans", "YnlGeist", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  /* 主题色派生的文字色：和前景色混合，保证任意预设主题色在卡片上都有足够对比度。 */
+  --ynlv-link: color-mix(in oklab, var(--ynlv-accent) 52%, #0b1020);
+  --ynlv-accent-strong: color-mix(in oklab, var(--ynlv-accent) 60%, #0b1020);
+  --ynlv-wash: color-mix(in oklab, var(--ynlv-accent) 16%, transparent);
+  color-scheme: light;
+  accent-color: var(--ynlv-accent);
+  background: var(--ynlv-base) !important;
+}
+
+html[data-ynlv-active][data-ynlv-dark] {
+  --ynlv-base: #0f1115;
+  --ynlv-surface: #181b21;
+  --ynlv-raised: #1f232b;
+  --ynlv-fg: #eef0f4;
+  --ynlv-muted: #a9b0bd;
+  --ynlv-line: rgb(255 255 255 / 10%);
+  --ynlv-shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 22px -8px rgb(0 0 0 / 50%);
+  --ynlv-link: color-mix(in oklab, var(--ynlv-accent) 58%, #ffffff);
+  color-scheme: dark;
+}
+
+html[data-ynlv-glass="low"] { --ynlv-glass: blur(10px) saturate(180%); }
+html[data-ynlv-glass="off"] { --ynlv-glass: none; --ynlv-alpha: 100%; }
+html[data-ynlv-shadowless] { --ynlv-shadow: none; }
+html[data-ynlv-font="custom"] { --ynlv-text-font: var(--ynlv-custom-font); }
+html[data-ynlv-font="original"] { --ynlv-text-font: revert; }
+
+html[data-ynlv-active] body {
+  color: var(--ynlv-fg);
+  background: transparent !important;
+}
+html[data-ynlv-active][data-ynlv-gradient] {
+  background: radial-gradient(ellipse 110% 76% at 49% 0%, var(--ynlv-wash), transparent),
+    var(--ynlv-base) !important;
+  background-attachment: fixed !important;
+}
+html[data-ynlv-active] #ynlv-wallpaper {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: -1;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+#ynlv-wallpaper img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(var(--ynlv-wallpaper-blur));
+}
+#ynlv-wallpaper::after {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--ynlv-base) var(--ynlv-wallpaper-mask), transparent);
+  content: "";
+}
+html[data-ynlv-gradient] #ynlv-wallpaper::after {
+  background: linear-gradient(150deg, var(--ynlv-wash), transparent 70%),
+    color-mix(in oklab, var(--ynlv-base) var(--ynlv-wallpaper-mask), transparent);
+}
+
+html[data-ynlv-active] :is(#app, #root, #app-root, .el-container, .el-main, .ant-layout,
+  .ant-layout-content, [data-ynlv-stage], .video-review, .videoReview, .video-review-page,
+  .video_review, .videoreview, #videoreview, main, [role="main"]) {
+  background-color: transparent !important;
+  color: var(--ynlv-fg);
+}
+html[data-ynlv-active] :is([data-ynlv-sidebar], .el-card, .el-dialog, .el-drawer, .el-dropdown-menu,
+  .el-select-dropdown, .el-popover, .ant-card, .ant-modal-content, .ant-drawer-content,
+  .ant-select-dropdown, .ant-dropdown-menu, .panel-card) {
+  color: var(--ynlv-fg);
+  border-color: var(--ynlv-line) !important;
+  border-radius: var(--ynlv-radius) !important;
+  background-color: color-mix(in oklab, var(--ynlv-surface) var(--ynlv-alpha), transparent) !important;
+  box-shadow: var(--ynlv-shadow);
+  backdrop-filter: var(--ynlv-glass);
+}
+html[data-ynlv-active] :is(.el-input__inner, .el-textarea__inner, .ant-input, .ant-select-selector) {
+  color: var(--ynlv-fg) !important;
+  border-color: var(--ynlv-line) !important;
+  background-color: var(--ynlv-surface) !important;
+}
+html[data-ynlv-active][data-ynlv-dark] :is(h1, h2, h3, h4, .el-dialog__title, .ant-modal-title, .el-card__header) {
+  color: var(--ynlv-fg) !important;
+}
+html[data-ynlv-active] :is(a:hover, [data-ynlv-sidebar] .active, .el-tabs__item.is-active, .ant-tabs-tab-active) {
+  color: var(--ynlv-link) !important;
+}
+html[data-ynlv-active] [data-ynlv-sidebar] :is(.active, .is-active, [aria-current="true"]) {
+  background-color: color-mix(in oklab, var(--ynlv-accent) 14%, var(--ynlv-surface)) !important;
+  color: var(--ynlv-link) !important;
+}
+html[data-ynlv-active] :is(.el-button--primary, .ant-btn-primary, .el-tabs__active-bar,
+  .ant-tabs-ink-bar, .vjs-play-progress, .dplayer-played, .xgplayer-progress-played) {
+  background-color: var(--ynlv-accent) !important;
+  border-color: var(--ynlv-accent) !important;
+}
+html[data-ynlv-active] :is(.el-button--primary, .ant-btn-primary) {
+  background-color: color-mix(in oklab, var(--ynlv-accent) 70%, #101722) !important;
+  color: #fff !important;
+}
+html[data-ynlv-active]:is([data-ynlv-font="recommended"], [data-ynlv-font="custom"]) body,
+html[data-ynlv-active]:is([data-ynlv-font="recommended"], [data-ynlv-font="custom"]) :is(button, input, select, textarea) {
+  font-family: var(--ynlv-text-font) !important;
+}
+html[data-ynlv-scalable] { font-size: var(--ynlv-font-scale) !important; }
+html[data-ynlv-scalable] body { font-size: var(--ynlv-font-size) !important; }
+html[data-ynlv-punctuation] body { font-feature-settings: "palt"; }
+html[data-ynlv-overlay-font] :is(.danmaku-item, .dplayer-danmaku-item, .bilibili-danmaku,
+  .vjs-text-track-display, .xgplayer-text-track, .subtitle-text) {
+  font-family: var(--ynlv-text-font) !important;
+}
+html[data-ynlv-overlay-font] video::cue { font-family: var(--ynlv-text-font); }
+html[data-ynlv-touch] :is([data-ynlv-header], [data-ynlv-sidebar]) :is(button, a[role="button"], input[type="button"]) {
+  min-block-size: 40px;
+}
+
+html[data-ynlv-active]:not([data-ynlv-header-mode="native"]) [data-ynlv-header] {
+  color: var(--ynlv-fg);
+  background-color: color-mix(in oklab, var(--ynlv-surface) var(--ynlv-alpha), transparent) !important;
+  border-color: var(--ynlv-line) !important;
+  box-shadow: var(--ynlv-shadow);
+  backdrop-filter: var(--ynlv-glass);
+}
+html[data-ynlv-active][data-ynlv-header-gradient]:not([data-ynlv-header-mode="native"]) [data-ynlv-header] {
+  background-image: linear-gradient(112deg, var(--ynlv-wash), transparent 62%) !important;
+}
+html[data-ynlv-active][data-ynlv-dark]:not([data-ynlv-header-mode="native"]) [data-ynlv-header] :is(a, button) {
+  color: var(--ynlv-fg);
+}
+html[data-ynlv-active][data-ynlv-badge-mode="off"] [data-ynlv-header] :is(.el-badge__content, .ant-badge-count, .notice-badge) {
+  visibility: hidden !important;
+}
+html[data-ynlv-active][data-ynlv-badge-mode="dot"] [data-ynlv-header] :is(.el-badge__content, .ant-badge-count, .notice-badge) {
+  color: transparent !important;
+  font-size: 0 !important;
+  min-width: 0 !important;
+  width: 8px !important;
+  height: 8px !important;
+  padding: 0 !important;
+  border-radius: 50%;
+  background: var(--ynlv-accent) !important;
+}
+html[data-ynlv-header-mode="hover"] [data-ynlv-header]:not(:hover, :focus-within),
+html[data-ynlv-sidebar-mode="hover"] [data-ynlv-sidebar]:not(:hover, :focus-within) {
+  opacity: 0 !important;
+  transition: opacity .18s ease;
+}
+html[data-ynlv-header-mode="hidden"] [data-ynlv-header],
+html[data-ynlv-focus] [data-ynlv-header],
+html[data-ynlv-sidebar-mode="hidden"] [data-ynlv-stage-side],
+html[data-ynlv-sidebar-mode="hidden"] [data-ynlv-sidebar],
+html[data-ynlv-focus] [data-ynlv-stage-side],
+html[data-ynlv-focus] [data-ynlv-sidebar] {
+  display: none !important;
+}
+html[data-ynlv-active]:not([data-ynlv-sidebar-side="original"]) [data-ynlv-stage][data-ynlv-reorder] {
+  display: flex !important;
+  align-items: flex-start;
+}
+html[data-ynlv-active]:not([data-ynlv-sidebar-side="original"]) [data-ynlv-reorder] > [data-ynlv-stage-main] {
+  flex: 1 1 0;
+  min-width: 0;
+}
+html[data-ynlv-active]:not([data-ynlv-sidebar-side="original"]) [data-ynlv-reorder] > [data-ynlv-stage-side] {
+  order: 2;
+  flex: 0 1 auto;
+}
+html[data-ynlv-active][data-ynlv-sidebar-side="left"] [data-ynlv-reorder] > [data-ynlv-stage-side] { order: -1; }
+html[data-ynlv-chapters="grid"] [data-ynlv-chapter-list] {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+html[data-ynlv-chapters="strip"] [data-ynlv-chapter-list] {
+  display: flex !important;
+  overflow-x: auto !important;
+  gap: 5px;
+  scroll-snap-type: x proximity;
+}
+html[data-ynlv-chapters="strip"] [data-ynlv-chapter-list] > * {
+  flex: 0 0 auto;
+  max-width: 90%;
+  scroll-snap-align: start;
+}
+html[data-ynlv-active]:is([data-ynlv-cinema], [data-ynlv-focus], [data-ynlv-sidebar-mode="hidden"]) [data-ynlv-stage-main] {
+  width: 100% !important;
+  max-width: none !important;
+  flex: 1 1 auto !important;
+  grid-column: 1 / -1;
+}
+html[data-ynlv-active][data-ynlv-cinema] [data-ynlv-stage-side] { display: none !important; }
+html[data-ynlv-active]:is([data-ynlv-cinema], [data-ynlv-focus]) :is([data-ynlv-player], [data-ynlv-stage]) {
+  width: 100% !important;
+  max-width: none !important;
+}
+html[data-ynlv-active] [data-ynlv-player]:not(:fullscreen) {
+  border-radius: var(--ynlv-radius) !important;
+  box-shadow: var(--ynlv-shadow);
+}
+html[data-ynlv-active] [data-ynlv-picture]:not(:fullscreen) {
+  border-radius: var(--ynlv-radius) !important;
+}
+html[data-ynlv-active][data-ynlv-adjust-picture] [data-ynlv-picture] { filter: var(--ynlv-picture-filter) !important; }
+html:has(:fullscreen) :is(#ynlv-interface, klass-dock) { display: none !important; }
+html[data-ynlv-calm] :is([data-ynlv-sidebar], [data-ynlv-header], [data-ynlv-player]),
+html[data-ynlv-calm] :is([data-ynlv-sidebar], [data-ynlv-header]) * {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-ynlv-active] :is([data-ynlv-header], [data-ynlv-sidebar]) { transition: none !important; }
+}
+@media (max-width: 740px) {
+  html[data-ynlv-active]:not([data-ynlv-sidebar-side="original"]) [data-ynlv-reorder] { flex-wrap: wrap; }
+  html[data-ynlv-active]:not([data-ynlv-sidebar-side="original"]) [data-ynlv-reorder] > [data-ynlv-stage-main] {
+    flex-basis: 100%; order: -2;
+  }
+}

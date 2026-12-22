@@ -1,0 +1,22 @@
+
+/* ===== klass iOS 追加：由 ios/scripts/bundle.py 从 ios/MobileWeb/pages.css 拼到 Web/pages.css 末尾 =====
+   适用于 App 内的教辅、课件提取等本地工具页。原生顶栏已经显示工具名称和「关闭工具」，这里去掉重复的品牌行。 */
+@supports (font: -apple-system-body) {
+  /* 正文跟随系统「动态字体」设置。 */
+  :root { font: -apple-system-body; font-family: "PingFang SC", -apple-system, system-ui, sans-serif; }
+}
+.page {
+  padding: 16px max(16px, env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.page-header .brand { display: none; }
+.page-header h1 { font-size: 22px; }
+button, .button, select, input:not([type="checkbox"], [type="radio"], [type="range"]) { min-height: 44px; }
+input, select, textarea { font-size: max(16px, 1em); }
+input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; }
+label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+.card { padding: 16px; border-radius: 18px; }
+@media (max-width: 700px) {
+  .page-header .lead { font-size: 14px; }
+  .actions, .row, .toolbar { flex-wrap: wrap; }
+  .actions > button.primary, .row > button.primary { flex: 1 1 100%; }
+}

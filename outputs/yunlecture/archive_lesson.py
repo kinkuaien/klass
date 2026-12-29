@@ -19,6 +19,7 @@ ALREADY_COMPRESSED = {".mp4", ".pptx", ".pdf", ".jpg", ".jpeg", ".png"}
 
 
 def lesson_files(folder):
+    folder = folder.resolve()
     files = {}
 
     def include(relative):

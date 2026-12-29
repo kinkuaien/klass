@@ -25,3 +25,7 @@ details#api-settings .hint { margin: 2px 0 0; }
 #result details > summary { color: var(--accent-text); font-size: 13.5px; }
 #result details details { padding-left: 12px; border-left: 2px solid var(--line-strong); }
 #result details details p { color: var(--quiet); font-size: 13px; }
+
+#generation-progress { width: 100%; accent-color: var(--accent-strong); }
+#transcript-range select, #transcript-range { min-width: 0; max-width: 100%; }
+form, form > *, .actions, fieldset > label { min-width: 0; }

@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "preview": "node replay.cjs",
-    "test": "node replay.cjs --smoke && node home.cjs",
+    "test": "node batch.cjs && node replay.cjs --smoke && node home.cjs && node files.cjs && node study.cjs && node review.cjs && node slides.cjs",
     "shots": "node shots.cjs screenshots"
   },
   "devDependencies": {

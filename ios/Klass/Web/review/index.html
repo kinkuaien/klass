@@ -21,8 +21,20 @@
 <main>
   <section aria-labelledby="video-heading">
     <h2 id="video-heading">课堂回放</h2>
-    <video controls preload="metadata" src="录像.mp4"></video>
-    <button id="caption-toggle" type="button" aria-pressed="false" hidden>在视频上显示字幕</button>
+    <video controls playsinline preload="metadata" src="录像.mp4"></video>
+    <div class="playback-tools">
+      <button id="resume" type="button" hidden></button>
+      <button id="caption-toggle" type="button" aria-pressed="false" hidden>显示字幕</button>
+      <button id="bookmark" type="button" disabled>标记重点</button>
+      <a href="#transcript-heading" id="to-transcript">查看转录</a>
+      <label class="remember"><input type="checkbox" id="remember" checked>记住进度</label>
+    </div>
+    <p id="playback-notice" role="status" hidden></p>
+    <details id="bookmarks" hidden>
+      <summary>重点片段 <span id="bookmark-count"></span></summary>
+      <ol id="bookmark-list"></ol>
+      <a id="bookmark-download" download="重点片段.txt">导出重点 TXT</a>
+    </details>
     <h2>投影片</h2>
     <details id="slide-correction" hidden>
       <summary>校对投影片</summary>
@@ -35,10 +47,10 @@
     <div class="pages" id="pages"></div>
   </section>
   <section aria-labelledby="transcript-heading">
-    <h2 id="transcript-heading">课堂转录</h2>
+    <h2 id="transcript-heading" tabindex="-1">课堂转录 <a href="#video-heading" id="to-video">返回录像</a></h2>
     <p id="transcript-timing" hidden>段落起点来自课堂转录，字幕结束时间按下一段起点或录像结尾估算。</p>
     <div class="transcript-tools">
-      <input id="search" type="search" aria-label="搜索转录" placeholder="搜索转录" hidden>
+      <input id="search" type="search" aria-label="搜索转录" placeholder="搜索转录，空格分隔关键词" hidden>
       <button id="locate-caption" type="button" hidden>定位当前字幕</button>
     </div>
     <div id="corrections" hidden>

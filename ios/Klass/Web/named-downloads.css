@@ -6,9 +6,27 @@
 .file-name { font-weight: 600; overflow-wrap: anywhere; }
 .file-detail { grid-column: 1 / -1; color: var(--quiet); font-size: 13px; font-variant-numeric: tabular-nums; }
 .file-detail:empty { display: none; }
+.retry-file { grid-column: 1 / -1; justify-self: start; padding: 5px 10px; font-size: 13px; }
+.retry-file[hidden] { display: none; }
 .file-state { padding: 0 9px; border-radius: 99px; font-size: 12px; font-weight: 650; line-height: 22px; white-space: nowrap; color: var(--quiet); background: var(--fill-hover); }
 .file[data-state="saving"] .file-state { color: #fff; background: var(--accent-strong); }
 .file[data-state="done"] .file-state { color: var(--ok-fg); background: var(--ok-bg); }
 .file[data-state="failed"] .file-state { color: var(--error-fg); background: var(--error-bg); }
 .file[data-state="stopped"] .file-state { color: var(--warn-fg); background: var(--warn-bg); }
 .file[data-state="done"] { border-color: color-mix(in oklab, var(--ok-fg) 30%, transparent); }
+#files.pending .file[data-state="done"] { display: none; }
+#pending[aria-pressed="true"] { color: var(--accent-strong); border-color: currentColor; }
+#overall, .file progress { display: block; width: 100%; height: 7px; margin-block: 8px; }
+.file progress { grid-column: 1 / -1; margin-block: 3px; }
+.file progress[hidden] { display: none; }
+
+@media (min-height: 540px) {
+  .save-controls {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-block: 10px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+}

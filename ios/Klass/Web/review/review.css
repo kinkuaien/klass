@@ -44,6 +44,7 @@
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; }
 a { color: var(--accent-text); }
 :is(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -73,7 +74,7 @@ nav a {
   text-decoration: none;
 }
 nav a:hover { background: var(--fill-hover); }
-nav a:first-child { color: #fff; background: var(--accent-strong); border-color: transparent; }
+nav a:nth-child(1 of :not([hidden])) { color: #fff; background: var(--accent-strong); border-color: transparent; }
 
 /* 主体：左侧回放与投影片，右侧转录 */
 main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1.1rem; padding-block: 1.2rem 2rem; }
@@ -131,7 +132,19 @@ button[aria-label^="回看"]:hover:not(:disabled) { color: #fff; background: var
 .transcript-tools button { padding-inline: .75rem; }
 #transcript-status { margin: .6rem 0 0; color: var(--quiet); font-size: .9rem; }
 #transcript-timing { margin: 0 0 .65rem; color: var(--quiet); font-size: .875rem; }
-#caption-toggle { margin-bottom: 1rem; }
+/* 进度和重点仅留在当前浏览器。 */
+.playback-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; margin-bottom: 1rem; }
+.playback-tools > * { font-size: .92rem; }
+.remember { margin-inline-start: auto; display: inline-flex; align-items: center; gap: .35rem; color: var(--quiet); }
+.remember input { width: 1.05rem; height: 1.05rem; margin: 0; accent-color: var(--accent-strong); }
+#resume { background: var(--accent-strong); color: #fff; }
+#bookmarks { border-block: 1px solid var(--line); padding-block: .55rem; margin-bottom: 1rem; }
+#bookmark-list { padding: 0; list-style: none; margin-block: .5rem; }
+#bookmark-list li { display: flex; gap: .5rem; align-items: baseline; padding: .25rem 0; font-size: .9rem; }
+#bookmark-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#playback-notice { margin: -.3rem 0 .8rem; color: var(--quiet); font-size: .88rem; }
+#to-transcript, #to-video { display: none; }
+.segment mark { color: inherit; background: color-mix(in srgb, #f6b71d 36%, transparent); border-radius: .15em; }
 #caption-toggle[aria-pressed="true"] { color: #fff; background: var(--accent-strong); border-color: transparent; }
 #caption-toggle[aria-pressed="true"]::after { content: " · 开"; }
 .transcript-editor { flex-basis: 100%; margin-top: .4rem; }
@@ -191,7 +204,21 @@ summary { cursor: pointer; font-weight: 600; }
 .chapter-collection li + li { margin-top: .45rem; }
 .chapter-collection a { font-weight: 600; }
 
+@media (max-width: 1060px) {
+  .segment { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .35rem; }
+  .segment > span, .transcript-editor { grid-column: 1 / -1; }
+  .segment > button:first-child { justify-self: start; }
+  .segment > .transcript-edit { grid-area: 1 / 2; }
+}
 @media (max-width: 760px) {
+  #to-transcript, #to-video { display: inline-flex; align-items: center; min-height: 2.4rem; font-size: .9rem; font-weight: 600; }
+  #to-video { float: right; }
+  .playback-tools button, .segment > button, #bookmark-list button { min-height: 2.4rem; }
+  .segment > span { font-size: 1rem; }
+  .remember { margin: 0; }
+  header { padding-block: 1rem; }
+  nav { gap: .35rem; }
+  nav a { padding-inline: .62rem; font-size: .86rem; }
   main { grid-template-columns: minmax(0, 1fr); }
   section { padding: 1rem; }
   #segments { max-height: none; }

@@ -623,7 +623,7 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .lesson-option {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 8px;
   flex: 1;
   min-width: 0;
@@ -644,7 +644,19 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .klass-queue-row > .klass-file-name { flex-basis: 100%; margin: 0 0 0 26px; }
 .klass-row-error { flex-basis: 100%; margin-left: 26px; color: var(--error-fg); font-size: 12px; }
 .klass-empty { margin-top: 8px; padding: 14px; border: 1px dashed var(--line-strong); border-radius: 12px; color: var(--quiet); font-size: 13px; text-align: center; }
-#klass-multi > .klass-step:last-child > .primary { margin-top: 12px; }
+.klass-queue-commit {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin-top: 4px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.klass-queue-row :is(input, select, button) { scroll-margin-top: 68px; }
+@media (max-height: 500px), (max-width: 370px) {
+  .klass-queue-commit { position: static; }
+}
 .lesson-picker input[type="search"] { padding: 8px 11px; }
 
 /* ---------- 窄窗口 ---------- */
@@ -672,6 +684,35 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
   *, *::before, *::after { transition: none !important; }
 }
 
+.klass-progress { display: block; width: 100%; height: 6px; margin-top: 12px; accent-color: var(--accent-strong); }
+.klass-actions .quiet[aria-pressed="true"] { background: var(--highlight); color: var(--accent-text); border-color: var(--accent-text); }
+.lesson-option .klass-chip.accent { margin-inline-start: auto; }
+
+.klass-lesson-filters, .klass-export-group { display: flex; align-items: stretch; gap: 8px; }
+.klass-lesson-filters input { flex: 1; min-width: 0; }
+.klass-export-group { flex-wrap: wrap; }
+.klass-format { max-width: 100%; min-height: 36px; border: 1px solid var(--line-strong); background: var(--surface); border-radius: 9px; padding: 5px 9px; }
+.klass-chip.warn { color: var(--warn-fg); background: var(--warn-bg); }
+.lesson-row > .klass-chip { margin-right: 6px; }
+@media (max-width: 540px) {
+  .lesson-row { flex-wrap: wrap; padding-block: 3px; }
+  .lesson-option { flex-wrap: wrap; gap: 4px; padding: 6px; }
+  .lesson-option .klass-chip.accent { margin-inline-start: 0; }
+  .klass-export-group { width: 100%; order: 1; }
+  .klass-queue-commit button { padding-inline: 8px; }
+  .klass-export-group button { flex: 1 1 auto; }
+}
+
+@media (max-width: 510px) and (min-height: 510px) {
+  .klass-jump {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .klass-jump-item { padding-inline: 4px; min-height: 36px; }
+  .klass-jump:not(:has(button:not([hidden]) ~ button:not([hidden]))) { grid-template-columns: 1fr; }
+}
+
 /* ===== klass iOS 追加：由 ios/scripts/bundle.py 从 ios/MobileWeb/interface.css 拼到 Web/appearance/interface.css 末尾 =====
    这段在 Shadow DOM 内生效（工具栏、课程与录像、外观设置），桌面扩展不受影响。 */
 
@@ -682,7 +723,7 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 input, select, textarea { font-size: 16px; } /* 不触发 iOS 聚焦自动放大 */
 :host([data-no-floating-dock]) .dock-area { display: none !important; }
 
-/* iPhone 竖屏 / 窄分屏：工具栏两行。第一行是学习入口（四等分大按钮），第二行是外观和播放开关。 */
+/* iPhone 竖屏 / 窄分屏：工具栏两行。第一行是学习入口（按可见入口平分宽度），第二行是外观和播放开关。 */
 @media (max-width: 700px) {
   :host([data-position="inline"]) .dock {
     display: grid;
@@ -693,7 +734,8 @@ input, select, textarea { font-size: 16px; } /* 不触发 iOS 聚焦自动放大
   :host([data-position="inline"]) .dock-group { flex-wrap: nowrap; gap: 4px; }
   :host([data-position="inline"]) .dock-group.study {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
   }
   :host([data-position="inline"]) .dock-group.view {
     display: flex;
@@ -742,5 +784,8 @@ input, select, textarea { font-size: 16px; } /* 不触发 iOS 聚焦自动放大
   .settings-footer button { min-height: 44px; }
   .settings-header .icon-button { width: 44px; height: 44px; }
   .klass-jump button, .klass-jump a { min-height: 40px; }
-  .lesson-row, .queue-row { min-height: 48px; }
+  .lesson-row, .klass-queue-row { min-height: 48px; }
+  .klass-selection .quiet, .klass-actions button, .klass-format { min-height: 44px; }
+  .klass-selection input, .lesson-row input, .klass-queue-row input { width: 21px; height: 21px; }
+  .klass-format { padding-inline: 5px; }
 }

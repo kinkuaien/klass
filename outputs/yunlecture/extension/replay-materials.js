@@ -46,16 +46,11 @@ const replayMaterials = (() => {
 
   const channelNames = roles.map(([name]) => name);
 
-  // 与 worker.js 的 replayTitle 保持同一格式，用于在下载前预览文件名。
   function previewName({ course, date, label, extension }) {
-    const section = new URL(location.href).searchParams.get("realSection");
-    const match = typeof date === "string" && date.trim().match(/^(\d{1,2})\s*月\s*(\d{1,2})\s*日$/);
-    const month = Number(match?.[1]);
-    const day = Number(match?.[2]);
-    if (!match || month < 1 || month > 12 || day < 1 || day > new Date(2024, month, 0).getDate() ||
-      !/^[1-9]\d?$/.test(section || "")) return "";
-    const name = String(course || "").replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ").trim().slice(0, 72) || "课程";
-    return `${month} 月 ${day} 日 第 ${section} 节 ${name}_${label}.${extension}`;
+    try {
+      const stem = replayFiles.title({ course, date, section: replayFiles.section(location.href) });
+      return stem + "_" + label + "." + extension;
+    } catch { return ""; }
   }
 
   function mount({ node, button }) {
@@ -155,12 +150,16 @@ const replayMaterials = (() => {
     const frameUrl = chrome.runtime.getURL("study-panel.html");
     const frameOrigin = new URL(frameUrl).origin;
     let lesson;
+    function resourceTitle() {
+      try { return replayFiles.title({ ...lesson, section: replayFiles.section(location.href) }); }
+      catch { return lesson.title; }
+    }
     const transcriptStatus = notice();
     const send = () => {
       if (!lesson || !guide.open) return;
       const transcript = transcriptExport.current();
       frame.contentWindow?.postMessage({
-        type: "klass-study-materials", id: location.pathname + location.search, title: lesson.title, transcript,
+        type: "klass-study-materials", id: location.pathname + location.search, title: resourceTitle(), transcript,
       }, frameOrigin);
       tone(transcriptStatus, transcript ? `已读取 ${transcript.split("\n").length} 段带时间戳的转录。` :
         "没有读到带时间戳的转录：请先在右栏打开「语音文本」，清空搜索并关闭纯文本；也可以直接在下方粘贴。",
@@ -242,7 +241,7 @@ const replayMaterials = (() => {
           }));
         tone(slideStatus, "正在打开课件提取工具…");
         const result = await chrome.runtime.sendMessage({
-          target: "klass-media", type: "open-slides", candidates, title: lesson.title,
+          target: "klass-media", type: "open-slides", candidates, title: resourceTitle(),
         });
         if (!result?.ok) throw new Error(result?.error || "无法打开课件提取工具。");
         tone(slideStatus, candidates.length ? "已在新标签页打开课件提取工具。" :

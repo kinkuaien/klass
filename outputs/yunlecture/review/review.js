@@ -6,6 +6,8 @@ const list = document.querySelector("#segments");
 const locateCaption = document.querySelector("#locate-caption");
 const transcriptRows = new Map();
 const timeline = segments.slice().sort((left, right) => left.start - right.start);
+const maxEnd = [];
+for (const row of timeline) maxEnd.push(Math.max(maxEnd.at(-1) ?? 0, row.end));
 let highlighted = null;
 const originals = new Map(segments.map(row => [row, row.text]));
 const cues = new Map();
@@ -28,10 +30,16 @@ function enableTextDownload(id, content, type = "text/plain;charset=utf-8") {
   link.hidden = false;
 }
 
+function timeLabel(time) {
+  const sec = Math.max(0, Math.floor(time));
+  return [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, sec % 60]
+    .map(unit => String(unit).padStart(2, "0")).join(":");
+}
+
 function seekButton(time) {
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = new Date(Math.floor(time) * 1000).toISOString().slice(11, 19);
+  button.textContent = timeLabel(time);
   button.setAttribute("aria-label", `回看 ${button.textContent}`);
   button.addEventListener("click", () => {
     video.currentTime = time;
@@ -253,6 +261,7 @@ function editSegment(row, article, editButton) {
     const cue = cues.get(row);
     if (cue) cue.text = cueText(row.text);
     refreshCorrectionDownloads();
+    renderBookmarks();
     const renderedButton = renderTranscript(row);
     (renderedButton || search).focus();
   });
@@ -260,8 +269,20 @@ function editSegment(row, article, editButton) {
 }
 
 function activeTranscriptRow() {
-  const time = video.currentTime;
-  return timeline.findLast(row => row.start <= time && time < row.end);
+  return rowAt(video.currentTime);
+}
+
+function rowAt(time) {
+  // 二分定位，保留重叠字幕中起点最晚、仍在播放的那一条。
+  let lo = 0, hi = timeline.length;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (timeline[mid].start <= time) lo = mid + 1;
+    else hi = mid;
+  }
+  for (let i = lo - 1; i >= 0 && maxEnd[i] > time; i--) {
+    if (time < timeline[i].end) return timeline[i];
+  }
 }
 
 function updateTranscriptHighlight() {
@@ -280,15 +301,22 @@ function locateCurrentCaption() {
     renderTranscript();
   }
   const article = transcriptRows.get(row);
-  list.scrollTop += article.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  if (list.scrollHeight > list.clientHeight) {
+    list.scrollTop += article.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  } else article.scrollIntoView({ block: "nearest" });
   if (!active) {
     status.textContent = "这里没有字幕，已定位到相邻段落。";
   }
 }
 
 function renderTranscript(focusRow) {
-  const query = search.value.trim().toLocaleLowerCase();
-  const matches = segments.filter(({ text }) => text.toLocaleLowerCase().includes(query));
+  const words = [...new Set(search.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean))];
+  const matches = words.length ? segments.filter(({ text }) => {
+    const value = text.toLocaleLowerCase();
+    return words.every(word => value.includes(word));
+  }) : segments;
+  const pattern = words.length ? new RegExp(words.sort((a, b) => b.length - a.length)
+    .map(word => word.replace(/[.*+?^${}()|[\]\\]/g, "\$&")).join("|"), "giu") : null;
   let focusButton;
   transcriptRows.clear();
   list.replaceChildren();
@@ -300,14 +328,24 @@ function renderTranscript(focusRow) {
     edit.className = "transcript-edit";
     edit.textContent = "校对";
     const copy = document.createElement("span");
-    copy.textContent = row.text;
+    if (!pattern) copy.textContent = row.text;
+    else {
+      let start = 0;
+      for (const hit of row.text.matchAll(pattern)) {
+        const mark = document.createElement("mark");
+        mark.textContent = hit[0];
+        copy.append(row.text.slice(start, hit.index), mark);
+        start = hit.index + hit[0].length;
+      }
+      copy.append(row.text.slice(start));
+    }
     edit.addEventListener("click", () => editSegment(row, article, edit));
     article.append(seekButton(row.start), copy, edit);
     list.append(article);
     transcriptRows.set(row, article);
     if (row === focusRow) focusButton = edit;
   }
-  status.textContent = matches.length ? `共 ${matches.length} 段` : "没有匹配的转录。";
+  status.textContent = !matches.length ? "没有匹配的转录。" : words.length ? `找到 ${matches.length} / ${segments.length} 段` : `共 ${matches.length} 段`;
   updateTranscriptHighlight();
   return focusButton;
 }
@@ -352,7 +390,7 @@ if (segments.length) {
 
 const referenceTime = /^#t=(\d+(?:\.\d+)?)$/.exec(location.hash);
 if (referenceTime) {
-  const jump = () => { video.currentTime = Number(referenceTime[1]); };
+  const jump = () => { if (Number.isFinite(Number(referenceTime[1]))) video.currentTime = Number(referenceTime[1]); };
   if (video.readyState >= 1) jump();
   else video.addEventListener("loadedmetadata", jump, { once: true });
 }
@@ -363,3 +401,119 @@ window.addEventListener("beforeunload", event => {
     event.returnValue = true;
   }
 });
+
+// 只在本机保存秒数，不把转录、文件路径或课堂标题写入播放记录。
+const folderID = [...location.pathname].reduce((id, char) =>
+  (Math.imul(id, 31) + char.codePointAt(0)) >>> 0, 0);
+const playbackKey = "klass.review.v1." + slideRevision + "." + folderID.toString(36);
+const remember = document.querySelector("#remember");
+const resume = document.querySelector("#resume");
+const bookmark = document.querySelector("#bookmark");
+const bookmarks = document.querySelector("#bookmarks");
+const notice = document.querySelector("#playback-notice");
+let savedTime = 0;
+let lastSaved = 0;
+let hasPlayed = false;
+let storageFailed = false;
+const stamps = new Set();
+
+function localOnly() {
+  storageFailed = true;
+  notice.textContent = "浏览器未允许本地保存，进度和重点只在本页保留。可导出重点 TXT。";
+  notice.hidden = false;
+  remember.checked = false;
+  remember.disabled = true;
+}
+
+function persistPlayback() {
+  if (storageFailed) return;
+  try {
+    localStorage.setItem(playbackKey, JSON.stringify({ remember: remember.checked,
+      time: remember.checked ? savedTime : 0, stamps: [...stamps] }));
+  } catch { localOnly(); }
+}
+
+function renderBookmarks() {
+  const list = document.querySelector("#bookmark-list");
+  list.replaceChildren();
+  bookmarks.hidden = !stamps.size;
+  document.querySelector("#bookmark-count").textContent = String(stamps.size);
+  const lines = [document.querySelector("#lesson").textContent, ""];
+  for (const time of [...stamps].sort((a, b) => a - b)) {
+    const entry = document.createElement("li");
+    const label = document.createElement("span");
+    const page = pages.findIndex(page => page.ranges.some(([start, end]) => start <= time && time < end));
+    label.textContent = rowAt(time)?.text || (page < 0 ? "重点片段" : `投影片第 ${page + 1} 页`);
+    lines.push(`[${timeLabel(time)}] ${label.textContent}`);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "移除";
+    remove.setAttribute("aria-label", "移除重点 " + timeLabel(time));
+    remove.addEventListener("click", () => {
+      stamps.delete(time);
+      renderBookmarks();
+      persistPlayback();
+      bookmark.focus();
+    });
+    entry.append(seekButton(time), label, remove);
+    list.append(entry);
+  }
+  if (!stamps.size && objectUrls.has("#bookmark-download")) {
+    URL.revokeObjectURL(objectUrls.get("#bookmark-download"));
+    objectUrls.delete("#bookmark-download");
+  }
+  if (stamps.size) enableTextDownload("#bookmark-download", "\uFEFF" + lines.join("\r\n"));
+}
+
+function setupPlayback() {
+  if (!Number.isFinite(video.duration) || video.duration <= 0) return;
+  try {
+    const raw = localStorage.getItem(playbackKey);
+    let saved;
+    try { saved = JSON.parse(raw); } catch { saved = null; }
+    remember.checked = saved?.remember !== false;
+    if (Array.isArray(saved?.stamps)) {
+      for (const t of saved.stamps) if (Number.isInteger(t) && t >= 0 && t < video.duration) stamps.add(t);
+    }
+    if (remember.checked && Number.isFinite(saved?.time) && saved.time >= 3 && saved.time < video.duration - 2) {
+      savedTime = saved.time;
+      resume.textContent = "从 " + timeLabel(savedTime) + " 继续";
+      resume.hidden = Boolean(referenceTime);
+    }
+  } catch { localOnly(); }
+  bookmark.disabled = false;
+  renderBookmarks();
+}
+
+function savePosition(force) {
+  if (!remember.checked || !hasPlayed || !Number.isFinite(video.duration)) return;
+  const now = Math.floor(video.currentTime);
+  if (!force && Math.abs(now - lastSaved) < 5) return;
+  lastSaved = now;
+  savedTime = now >= video.duration - 2 || now < 3 ? 0 : now;
+  persistPlayback();
+}
+
+bookmark.addEventListener("click", () => {
+  const time = Math.max(0, Math.floor(Math.min(video.currentTime, video.duration - 0.01)));
+  stamps.add(time);
+  bookmarks.open = true;
+  renderBookmarks();
+  persistPlayback();
+});
+resume.addEventListener("click", () => {
+  video.currentTime = savedTime;
+  video.play().catch(() => {});
+});
+remember.addEventListener("change", () => {
+  resume.hidden = true;
+  savedTime = 0;
+  persistPlayback();
+});
+video.addEventListener("play", () => { hasPlayed = true; resume.hidden = true; });
+video.addEventListener("timeupdate", () => savePosition(false));
+for (const action of ["pause", "ended"]) video.addEventListener(action, () => savePosition(true));
+window.addEventListener("pagehide", () => savePosition(true));
+document.addEventListener("visibilitychange", () => { if (document.hidden) savePosition(true); });
+if (video.readyState >= 1) setupPlayback();
+else video.addEventListener("loadedmetadata", setupPlayback, { once: true });

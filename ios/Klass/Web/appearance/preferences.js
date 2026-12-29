@@ -11,7 +11,7 @@ const viewingPreferences = (() => {
   };
   // 顺序即新用户的默认顺序。已保存的旧顺序保持不变，新增项目追加在末尾（见 normalize）。
   const dockLabels = {
-    lessons: "课程与录像", transcript: "语音转录", slides: "课件", study: "教辅与习题",
+    lessons: "课程与录像", transcript: "语音转录", slides: "课件", study: "教辅与习题", batch: "批量下载",
     settings: "外观设置", theme: "切换明暗", focus: "专注播放", layout: "切换播放宽度",
     home: "云大学堂", top: "回到顶部", refresh: "刷新回放",
   };
@@ -78,8 +78,14 @@ const viewingPreferences = (() => {
       for (const item of value) {
         if (dockIds.includes(item?.id) && !items.has(item.id)) items.set(item.id, item.visible !== false);
       }
-      for (const id of dockIds) if (!items.has(id)) items.set(id, true);
-      return Array.from(items, ([id, visible]) => ({ id, visible }));
+      const addBatch = !items.has("batch");
+      for (const id of dockIds) if (!items.has(id) && id !== "batch") items.set(id, true);
+      const ordered = Array.from(items, ([id, visible]) => ({ id, visible }));
+      if (addBatch) {
+        const after = ordered.findIndex(item => item.id === "study");
+        ordered.splice(after + 1, 0, { id: "batch", visible: items.get("lessons") });
+      }
+      return ordered;
     }
     return fallback;
   }

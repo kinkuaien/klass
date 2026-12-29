@@ -10,10 +10,10 @@
   <fieldset>
     <legend>资料来源</legend>
     <label>课堂转录 <textarea id="transcript" rows="5" placeholder="从回放页读取，或粘贴带时间戳的课堂转录"></textarea></label>
-    <label id="transcript-range" hidden>生成范围 <select id="part"></select>
-      <small>转录较长时分段生成，每段约 10,000 字符。</small></label>
     <label>课件文字 <textarea id="slides" rows="3" placeholder="可粘贴 PPT 文字，与转录一起生成"></textarea>
       <small>老师的课件或你整理的要点都可以，出题时会作为「P」编号的出处。</small></label>
+    <label id="transcript-range" hidden>生成范围 <select id="part"></select>
+      <small id="range-note"></small></label>
   </fieldset>
   <details id="api-settings">
     <summary>教辅服务设置</summary>
@@ -23,10 +23,14 @@
     <label>API 密钥 <input id="key" type="password" autocomplete="off" placeholder="保存在系统钥匙串"></label>
   </details>
   <div class="actions">
-    <label class="count">题数 <input id="count" type="number" min="1" max="8" value="5" required></label>
+    <label class="count"><span id="count-label">题数</span> <input id="count" type="number" min="1" max="8" value="5" required></label>
     <button id="generate" class="primary">生成教辅与习题</button>
+    <button id="cancel-generation" type="button" hidden>停止生成</button>
+    <button id="retry-generation" type="button" hidden>继续未完成的分段</button>
+    <button id="practice" type="button" hidden>下载无答案练习 TXT</button>
     <button id="export" type="button" hidden>下载讲义和习题 TXT</button>
   </div>
+  <progress id="generation-progress" aria-label="已完成分段" hidden></progress>
   <p id="status" role="status">点击生成后，所选资料会发给你配置的模型服务。</p>
 </form>
 <main id="result"></main>

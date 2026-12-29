@@ -624,8 +624,8 @@ def main():
     chapters.add_argument("--auto-chapters", action="store_true", help="根据投影片、字幕和资料长度自动分段")
     parser.add_argument("--chapter-source-check", help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if args.recording_start is not None and not args.transcript_txt:
-        parser.error("--recording-start 需与 --transcript-txt 配合使用")
+    if args.recording_start is not None and not (args.transcript_txt or args.srt):
+        parser.error("--recording-start 需与 --transcript-txt 或 --srt 配合使用")
     source_edits = any((args.ocr, args.slide_text, args.srt, args.transcript_txt, args.whisper))
     edits = source_edits or bool(args.model or args.reviewed_json)
     if args.api_base is not None and not args.model:
@@ -670,14 +670,15 @@ def main():
         if args.slide_text:
             add_page_text(lesson["pages"], json.loads(args.slide_text.read_text(encoding="utf-8")))
         if args.srt:
-            lesson["segments"] = import_srt(args.srt)
+            start = parse_media_time(args.recording_start or "0")
+            lesson["segments"] = import_srt(args.srt, args.lesson / "录像.mp4", start)
         if args.transcript_txt:
             start = parse_media_time(args.recording_start or "0")
             lesson["segments"] = import_transcript_txt(args.transcript_txt, args.lesson / "录像.mp4", start)
         if args.whisper:
             print("正在识别课堂语音", flush=True)
             lesson["segments"] = transcribe(args.lesson / "录像.mp4", args.whisper)
-        if args.transcript_txt:
+        if args.transcript_txt or args.srt:
             replace_transcript(args.lesson, metadata, lesson, lesson["segments"])
         elif source_edits:
             export_review(args.lesson, lesson["title"], lesson["pages"], lesson["segments"])

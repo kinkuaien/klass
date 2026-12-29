@@ -550,11 +550,12 @@ extension Transfer {
     }
     var fileExtension: String { (name as NSString).pathExtension.lowercased() }
     var isVideo: Bool { ["mp4", "m4v", "mov"].contains(fileExtension) }
-    var isTranscript: Bool { fileExtension == "txt" && name.contains("转录") }
+    var isTranscript: Bool { fileExtension == "srt" || (fileExtension == "txt" && name.contains("转录")) }
     var symbol: String {
         switch fileExtension {
         case "mp4", "m4v", "mov": return "film"
         case "txt": return "text.alignleft"
+        case "srt": return "captions.bubble"
         case "ppt", "pptx", "key": return "rectangle.on.rectangle"
         case "pdf": return "doc.richtext"
         default: return "doc"
@@ -569,9 +570,32 @@ struct DownloadsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var previewFile: URL?
     @State private var offlineItem: Transfer?
+    @State private var query = ""
+    @State private var category = Category.all
+
+    private enum Category: String, CaseIterable {
+        case all = "全部", video = "录像", transcript = "转录与字幕", slides = "课件", other = "其他"
+        func matches(_ item: Transfer) -> Bool {
+            switch self {
+            case .all: return true
+            case .video: return item.isVideo || ["webm", "flv"].contains(item.fileExtension)
+            case .transcript: return item.isTranscript
+            case .slides: return ["ppt", "pptx", "pdf", "key"].contains(item.fileExtension)
+            case .other: return ![Category.video, .transcript, .slides].contains { $0.matches(item) }
+            }
+        }
+    }
+
+    private var visible: [Transfer] {
+        let words = query.split(whereSeparator: \.isWhitespace)
+        return transfers.items.filter { item in
+            category.matches(item) && words.allSatisfy { item.name.localizedCaseInsensitiveContains(String($0)) }
+        }
+    }
 
     var body: some View {
         NavigationStack {
+            let matches = visible
             List {
                 if transfers.items.isEmpty {
                     ContentUnavailableView {
@@ -580,21 +604,39 @@ struct DownloadsView: View {
                         Text("在回放页打开「课程与录像」，选择分路视频、转录或课件。文件会出现在这里，可以离线复习或存到「文件」。")
                     }
                     .listRowBackground(Color.clear)
+                } else if matches.isEmpty {
+                    ContentUnavailableView {
+                        Label("没有匹配的文件", systemImage: "magnifyingglass")
+                    } actions: {
+                        Button("清除搜索和筛选") { query = ""; category = .all }
+                    }.listRowBackground(Color.clear)
                 }
-                group("进行中", items: transfers.items.filter(\.isActive))
-                group("需要重试", items: transfers.items.filter(\.isFailed))
-                group("已保存", items: transfers.items.filter { $0.saved != nil })
+                group("进行中", items: matches.filter(\.isActive))
+                group("需要重试", items: matches.filter { $0.isFailed && $0.source != nil })
+                group("文件已移走", items: matches.filter { $0.isFailed && $0.source == nil })
+                group("已保存", items: matches.filter { $0.saved != nil })
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("下载")
+            .navigationTitle(category == .all ? "下载" : category.rawValue)
             .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $query, prompt: "搜索课程、日期、节次或画面")
+            .onAppear { transfers.checkLocalFiles() }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu {
+                        Picker("文件类型", selection: $category) {
+                            ForEach(Category.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                    } label: {
+                        Label("筛选文件类型", systemImage: category == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }
             }
             .quickLookPreview($previewFile)
             .sheet(item: $offlineItem) { item in
                 if let file = item.saved {
-                    OfflineLesson(file: file, transcripts: transfers.items.filter { $0.saved != nil && $0.isTranscript })
+                    OfflineLesson(id: item.id, file: file, transcripts: transfers.items.filter { $0.saved != nil && $0.isTranscript })
                 }
             }
         }
@@ -609,7 +651,7 @@ struct DownloadsView: View {
                 Text("\(title) · \(items.count)")
             } footer: {
                 if title == "已保存" {
-                    Text("文件保存在 App 的「klass」文件夹，也可以在「文件」App 的「我的 iPhone › klass」中找到。")
+                    Text("在「文件」App 的本机存储中打开 klass 文件夹，即可查看已保存的资料。")
                 }
             }
         }
@@ -636,7 +678,7 @@ struct DownloadsView: View {
                 }
             }
             HStack(spacing: 8) {
-                if item.isFailed {
+                if item.isFailed && item.source != nil {
                     Button("重试", systemImage: "arrow.clockwise") { Task { await browser.retry(item) } }
                         .buttonStyle(.borderedProminent)
                         .tint(.klassAccent)
@@ -671,28 +713,26 @@ struct DownloadsView: View {
 
 // MARK: - 离线复习
 
-private struct TranscriptLine: Identifiable {
-    let id: Int
-    let seconds: Double?
-    let stamp: String
-    let text: String
-}
-
 /// 离线复习：播放已保存录像，选择同一节课的转录，点时间戳跳转；当前播放到的段落高亮。
 /// iPad 常规宽度左右分栏，iPhone 和窄分屏上下排列。
 struct OfflineLesson: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scene
+    @State private var progress: LessonProgress
+    @State private var hasPlayed = false
     @State private var player: AVPlayer
     @State private var selection: UUID?
     @State private var lines: [TranscriptLine] = []
     @State private var query = ""
     @State private var now: Double = 0
+    let id: UUID
     let file: URL
     let transcripts: [Transfer]
     private let clock = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
-    init(file: URL, transcripts: [Transfer]) {
+    init(id: UUID, file: URL, transcripts: [Transfer]) {
+        self.id = id
+        _progress = State(initialValue: LessonProgress.read(id))
         self.file = file
         self.transcripts = transcripts
         _player = State(initialValue: AVPlayer(url: file))
@@ -701,8 +741,8 @@ struct OfflineLesson: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if sizeClass == .regular {
+            GeometryReader { area in
+                if area.size.width >= 740 || (area.size.width >= 600 && area.size.width > area.size.height) {
                     HStack(spacing: 0) {
                         VStack(spacing: 12) {
                             video
@@ -711,7 +751,7 @@ struct OfflineLesson: View {
                         .padding(16)
                         .frame(maxWidth: .infinity)
                         Divider()
-                        transcript.frame(width: 380)
+                        transcript.frame(width: min(380, area.size.width * 0.45))
                     }
                 } else {
                     VStack(spacing: 0) {
@@ -729,17 +769,85 @@ struct OfflineLesson: View {
             .onChange(of: selection) { _, id in load(id) }
             .onReceive(clock) { _ in
                 let seconds = player.currentTime().seconds
-                if seconds.isFinite { now = seconds }
+                guard seconds.isFinite, seconds >= 0 else { return }
+                now = seconds
+                if !hasPlayed && (player.timeControlStatus == .playing || seconds > 0) { hasPlayed = true }
+                if abs(seconds - Double(progress.position ?? 0)) >= 10 { captureProgress() }
             }
-            .onDisappear { player.pause() }
+            .onChange(of: scene) { _, value in
+                if value != .active { captureProgress() }
+            }
+            .onDisappear { player.pause(); captureProgress() }
         }
     }
 
     private var video: some View {
-        VideoPlayer(player: player)
-            .aspectRatio(16.0 / 9.0, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .accessibilityLabel("已保存的录像")
+        VStack(spacing: 4) {
+            VideoPlayer(player: player)
+                .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .accessibilityLabel("已保存的录像")
+            HStack(spacing: 8) {
+                if let second = progress.position, progress.remember && !hasPlayed {
+                    Button("续播 \(LessonProgress.time(second))") { play(at: Double(second)) }
+                        .accessibilityHint("从上次停止的位置播放")
+                } else {
+                    Text(LessonProgress.time(Int(now))).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                let marked = progress.marks.contains(Int(now))
+                Button {
+                    progress.toggleMark(Int(now))
+                    progress.save(id)
+                } label: {
+                    Image(systemName: marked ? "bookmark.fill" : "bookmark")
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .accessibilityLabel(marked ? "移除当前重点" : "标记重点")
+                Menu {
+                    Toggle("记住进度", isOn: Binding(get: { progress.remember }, set: { value in
+                        progress.remember = value
+                        progress.save(id)
+                    }))
+                    if !progress.marks.isEmpty {
+                        let text = progress.marks.map(LessonProgress.time).joined(separator: "\n")
+                        ShareLink(item: file.deletingPathExtension().lastPathComponent + "\n" + text) {
+                            Label("分享重点时间", systemImage: "square.and.arrow.up")
+                        }
+                        Section("跳到重点") {
+                            ForEach(progress.marks, id: \.self) { second in
+                                Button(LessonProgress.time(second)) { play(at: Double(second)) }
+                            }
+                        }
+                        Menu("移除重点") {
+                            ForEach(progress.marks, id: \.self) { second in
+                                Button(LessonProgress.time(second), role: .destructive) {
+                                    progress.toggleMark(second)
+                                    progress.save(id)
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    Label("重点 \(progress.marks.count)", systemImage: "list.bullet")
+                        .frame(minHeight: 44)
+                }
+            }
+            .font(.subheadline.monospacedDigit())
+            .tint(Color.klassAccent)
+        }
+    }
+
+    private func captureProgress() {
+        guard hasPlayed, progress.remember, let item = player.currentItem else { return }
+        let previous = progress.position
+        progress.record(player.currentTime().seconds, duration: item.duration.seconds)
+        if previous != progress.position { progress.save(id) }
+    }
+
+    private func play(at seconds: Double) {
+        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600))
+        player.play()
     }
 
     private var current: Int? {
@@ -747,15 +855,17 @@ struct OfflineLesson: View {
     }
 
     private var filtered: [TranscriptLine] {
-        let text = query.trimmingCharacters(in: .whitespaces)
-        return text.isEmpty ? lines : lines.filter { $0.text.localizedCaseInsensitiveContains(text) }
+        let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        return words.isEmpty ? lines : lines.filter { line in
+            words.allSatisfy { line.text.localizedCaseInsensitiveContains($0) }
+        }
     }
 
     private var transcript: some View {
         List {
             Section {
                 if transcripts.isEmpty {
-                    Text("还没有保存转录。在回放页「课程与录像 › 转录」下载 TXT 后，就能在这里按时间戳跳转。")
+                    Text("还没有保存转录。在回放页「课程与录像 › 转录」下载 TXT 或 SRT 后，就能在这里按时间戳跳转。")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 } else {
@@ -771,11 +881,19 @@ struct OfflineLesson: View {
                     }
                 }
             }
+            if selection != nil && lines.isEmpty {
+                Text("没有读到有效转录，请检查文件是否已移动，或另选一份 TXT 或 SRT。").foregroundStyle(.secondary)
+            }
             if !lines.isEmpty {
+                let active = current
+                let matches = filtered
                 Section {
-                    ForEach(filtered) { line in transcriptRow(line) }
+                    if matches.isEmpty {
+                        Button("没有匹配的段落，清除搜索") { query = "" }
+                    }
+                    ForEach(matches) { line in transcriptRow(line, active: line.id == active) }
                 } header: {
-                    Text(query.isEmpty ? "共 \(lines.count) 段" : "找到 \(filtered.count) 段")
+                    Text(query.isEmpty ? "共 \(lines.count) 段" : "找到 \(matches.count) 段")
                 }
             }
         }
@@ -784,12 +902,10 @@ struct OfflineLesson: View {
     }
 
     @ViewBuilder
-    private func transcriptRow(_ line: TranscriptLine) -> some View {
-        let active = line.id == current
+    private func transcriptRow(_ line: TranscriptLine, active: Bool) -> some View {
         if let seconds = line.seconds {
             Button {
-                player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600))
-                player.play()
+                play(at: seconds)
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(line.stamp)
@@ -818,32 +934,13 @@ struct OfflineLesson: View {
 
     private func load(_ id: UUID?) {
         let saved = transcripts.first { $0.id == id }?.saved
-        let text = saved.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
-        lines = text.split(whereSeparator: \.isNewline).enumerated().map { index, raw in
-            Self.parse(String(raw), id: index)
-        }
+        let input = saved.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+        lines = LessonFiles.parse(input, srt: saved?.pathExtension.lowercased() == "srt")
+        query = ""
     }
 
-    /// 同一节课的录像和转录共用「日期 节次 课程名」前缀，例如「11 月 27 日 第 3 节 数据结构」。
     private static func match(for file: URL, in transcripts: [Transfer]) -> UUID? {
-        let stem = file.deletingPathExtension().lastPathComponent
-        let prefix = stem.components(separatedBy: "_").dropLast().joined(separator: "_")
-        guard !prefix.isEmpty else { return transcripts.count == 1 ? transcripts.first?.id : nil }
-        return transcripts.first { $0.name.hasPrefix(prefix) }?.id
-    }
-
-    private static func parse(_ line: String, id: Int) -> TranscriptLine {
-        guard line.hasPrefix("["), let close = line.firstIndex(of: "]") else {
-            return TranscriptLine(id: id, seconds: nil, stamp: "", text: line)
-        }
-        let stamp = String(line[line.index(after: line.startIndex)..<close])
-        let parts = stamp.split(separator: ":")
-        let values = parts.compactMap { Double($0.replacingOccurrences(of: ",", with: ".")) }
-        guard (2...3).contains(parts.count), values.count == parts.count,
-              values.allSatisfy({ $0.isFinite && $0 >= 0 }) else {
-            return TranscriptLine(id: id, seconds: nil, stamp: "", text: line)
-        }
-        let text = line[line.index(after: close)...].trimmingCharacters(in: .whitespaces)
-        return TranscriptLine(id: id, seconds: values.reduce(0) { $0 * 60 + $1 }, stamp: stamp, text: text)
+        let index = LessonFiles.match(video: file.lastPathComponent, names: transcripts.map(\.name))
+        return index.map { transcripts[$0].id }
     }
 }

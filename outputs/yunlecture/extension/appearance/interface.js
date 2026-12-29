@@ -9,7 +9,7 @@ const viewingInterface = (() => {
   const tips = {
     lessons: "查看本节信息和分路录像，按课程名保存",
     batch: "选择多节课，下载视频或带时间戳的转录",
-    transcript: "在右栏打开语音文本，下载带时间戳的 TXT",
+    transcript: "打开语音文本，下载带时间戳的 TXT 或 SRT 字幕",
     slides: "下载原课件，或从屏幕录像提取 PPTX",
     study: "用转录和课件生成讲义与练习",
     settings: "主题、壁纸、布局和工具栏",

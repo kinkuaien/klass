@@ -72,10 +72,12 @@ const lecturePicker = (() => {
         || (directory && control.classList.contains("is-active"))
         || Boolean(address && sameReview(address, location.href));
       let replay = address ? new URL(address, location.href).href : "";
+      let weekLabel = "";
       if (directory) {
         const slot = title.match(/^(周[一二三四五六日天])\s*第\s*(\d+)\s*节/);
         const heading = label(control.closest(".el-submenu")?.querySelector(":scope > .el-submenu__title"));
         const week = heading.match(/^第\s*(\d+)\s*周/);
+        if (week) weekLabel = `第${week[1]}周`;
         if (slot && week) {
           const url = new URL(location.href);
           url.searchParams.set("week", week[1]);
@@ -84,7 +86,7 @@ const lecturePicker = (() => {
           replay = url.href;
         }
       }
-      results.push({ title, control, current, directory, replay });
+      results.push({ title, control, current, directory, replay, weekLabel });
     }
     return results;
   }
@@ -100,7 +102,7 @@ const lecturePicker = (() => {
       const group = item.closest(".el-submenu");
       const heading = label(group?.querySelector(":scope > .el-submenu__title"));
       return /^\d+$/.test(week) && /^\d+$/.test(section) && /^周[一二三四五六日天]$/.test(day) &&
-        heading.startsWith(`第${week}周`) && new RegExp(`^${day}\\s*第\\s*${section}\\s*节`).test(label(item));
+        new RegExp(`^第\\s*${week}\\s*周`).test(heading) && new RegExp(`^${day}\\s*第\\s*${section}\\s*节`).test(label(item));
     });
     const text = label(matches[0] || active);
     const date = text.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
@@ -198,7 +200,7 @@ const lecturePicker = (() => {
 
     // 转录
     const transcript = card("transcript", "语音转录");
-    transcript.append(node("p", "group-note", "导出右栏「语音文本」的全部段落，每段带时间戳，保存为 UTF-8 TXT。多节课可在下方批量导出。"));
+    transcript.append(node("p", "group-note", "TXT 保留段落时间戳。SRT 可与本地录像一起播放，结束时间按下一段起点估算，末段取录像结尾或延续 5 秒。"));
     const transcriptStatus = notice();
     const transcriptActions = node("div", "klass-actions");
     let partialReady = false;
@@ -210,27 +212,34 @@ const lecturePicker = (() => {
       tab?.click();
       sidebar?.scrollIntoView({ block: "nearest" });
     }, "quiet");
-    const saveTranscript = button("下载本节转录 TXT", () => {
+    function exportTranscript(type) {
       const result = transcriptExport.state();
-      if (result.state === "partial" && !partialReady) {
-        partialReady = true;
-        renderTranscript();
-        return;
+      if (result.state === "partial") {
+        const signature = JSON.stringify([location.href, type, result.report]);
+        if (partialReady !== signature) {
+          partialReady = signature;
+          renderTranscript();
+          return;
+        }
       }
-      if (!["ready", "partial"].includes(result.state)) {
+      if (!["ready", "partial"].includes(result.state)) return renderTranscript();
+      try {
+        transcriptExport.save(result.report, type);
+        partialReady = false;
         renderTranscript();
-        return;
-      }
-      transcriptExport.save(result.report);
-      partialReady = false;
-      renderTranscript();
-      tone(transcriptStatus, `已下载 ${result.report.lines.length} 段${result.state === "partial" ? "（部分转录，文件名带「部分转录」）" : ""}。`, "ok");
-    }, "primary");
-    transcriptActions.append(saveTranscript, openPanel);
+        tone(transcriptStatus, `已导出 ${result.report.lines.length} 段 ${type.toUpperCase()}${result.state === "partial" ? "（部分转录）" : ""}。`, "ok");
+      } catch (error) { tone(transcriptStatus, error.message, "error"); }
+    }
+    const saveTranscript = button("下载本节转录 TXT", () => exportTranscript("txt"), "primary");
+    const saveSubtitle = button("下载本节字幕 SRT", () => exportTranscript("srt"), "quiet");
+    transcriptActions.append(saveTranscript, saveSubtitle, openPanel);
     transcript.append(transcriptActions, transcriptStatus);
 
     function renderTranscript() {
       const result = transcriptExport.state();
+      const confirmType = result.state === "partial" && ["txt", "srt"].find(type =>
+        partialReady === JSON.stringify([location.href, type, result.report]));
+      if (!confirmType) partialReady = false;
       const messages = {
         missing: ["还没有读到语音文本。先点「在右栏打开语音文本」，等文字出现后再回来下载。", "warn"],
         search: ["右栏的语音文本正在搜索，只显示部分段落。清空搜索后再下载。", "warn"],
@@ -238,8 +247,9 @@ const lecturePicker = (() => {
         empty: ["这节课暂时没有语音文本，可能还在生成，稍后再试。", "warn"],
         invalid: ["语音文本缺少有效时间戳或正文，暂时无法导出。", "error"],
       };
-      saveTranscript.disabled = !["ready", "partial"].includes(result.state);
+      saveSubtitle.disabled = saveTranscript.disabled = !["ready", "partial"].includes(result.state);
       saveTranscript.textContent = "下载本节转录 TXT";
+      saveSubtitle.textContent = "下载本节字幕 SRT";
       if (messages[result.state]) {
         tone(transcriptStatus, ...messages[result.state]);
         return;
@@ -248,7 +258,8 @@ const lecturePicker = (() => {
       if (result.state === "partial") {
         tone(transcriptStatus, `转录不完整：共 ${total} 段，可导出 ${lines.length} 段。未导出：${skipped.join("、")}。` +
           (partialReady ? " 再点一次下载可用段落。" : ""), "warn");
-        if (partialReady) saveTranscript.textContent = `下载可用的 ${lines.length} 段`;
+        if (confirmType) (confirmType === "txt" ? saveTranscript : saveSubtitle).textContent =
+          `下载可用的 ${lines.length} 段 ${confirmType.toUpperCase()}`;
         return;
       }
       tone(transcriptStatus, `已读到 ${total} 段，全部带时间戳。`, "ok");
@@ -259,10 +270,15 @@ const lecturePicker = (() => {
     batch.setAttribute("aria-label", "批量下载多节课");
     const batchLead = node("p", "group-note", "三步完成：勾选课时 → 读取视频或转录 → 在队列里挑画面并保存。队列只属于当前课程，换一节课也会保留。");
     const chosen = new Set();
+    const transcripts = new Map();
     const videoChoices = new Map();
     let queuedVideos = [];
     let selectionPage = "";
     let scanning = false;
+    let stopRequested = false;
+    let failedAddresses = [];
+    let retryText = false;
+    let generation = 0;
     let submitting = false;
     const batchStatus = notice();
     const queueStatus = notice();
@@ -280,11 +296,26 @@ const lecturePicker = (() => {
     }, "quiet");
     const clear = button("取消全部选择", () => { chosen.clear(); renderList(); }, "quiet");
     const collect = button("读取所选课时", () => collectLessons(false), "primary");
+    const format = node("select", "klass-format");
+    format.setAttribute("aria-label", "批量转录格式");
+    format.add(new Option("转录 TXT", "txt"));
+    format.add(new Option("字幕 SRT", "srt"));
+    format.add(new Option("TXT + SRT", "both"));
+    format.addEventListener("change", syncLessonSelection);
     const collectText = button("批量下载转录 TXT", () => collectLessons(true), "quiet");
+    const stopScan = button("读完本节后停止", () => {
+      stopRequested = true;
+      stopScan.disabled = true;
+      stopScan.textContent = "正在完成本节…";
+    }, "quiet");
+    const retryScan = button("重试失败课时", () => collectLessons(retryText, failedAddresses), "quiet");
+    const scanProgress = node("progress", "klass-progress");
+    scanProgress.setAttribute("aria-label", "读取课时进度");
     const startBatch = button("下载队列中的视频", async () => {
+      generation++;
       submitting = true;
       showQueue({ items: queuedVideos });
-      tone(queueStatus, "正在打开保存页…");
+      tone(queueStatus, "正在加入 App 下载…");
       try {
         const result = await batchRequest("queue-start", { selection: queuedVideos
           .filter(item => videoChoices.get(item.id).checked)
@@ -298,16 +329,25 @@ const lecturePicker = (() => {
         showQueue({ items: queuedVideos });
       }
     }, "primary");
-    const screensOnly = button("仅勾选所有屏幕画面", () => {
-      for (const choice of videoChoices.values()) choice.checked = choice.label === "屏幕画面";
-      showQueue({ items: queuedVideos });
-    }, "quiet");
+    const presets = ["屏幕画面", "教师画面", "学生画面", "全部画面", "全不选"].map(label => {
+      const control = button(label, () => {
+        for (const choice of videoChoices.values()) {
+          choice.checked = label === "全部画面" || choice.label === label;
+        }
+        showQueue({ items: queuedVideos });
+      }, "quiet");
+      if (label.endsWith("画面") && label !== "全部画面") control.setAttribute("aria-label", "仅勾选所有" + label);
+      return { label, control };
+    });
     const clearQueue = button("清空本课队列", async () => {
       if (!confirm("清空当前课程队列里的全部视频？其他课程的队列不受影响。")) return;
+      generation++;
       submitting = true;
       showQueue({ items: queuedVideos });
       try {
         const result = await batchRequest("queue-clear");
+        transcripts.clear();
+        renderList();
         showQueue(result);
         tone(queueStatus, result.messageText, "ok");
       } catch (error) {
@@ -324,6 +364,11 @@ const lecturePicker = (() => {
     search.placeholder = "搜索当前页的课程或课时";
     search.setAttribute("aria-label", search.placeholder);
     const selectionBar = node("div", "klass-selection");
+    const week = node("select", "klass-format");
+    week.setAttribute("aria-label", "按周筛选课时");
+    week.addEventListener("change", renderList);
+    const filters = node("div", "klass-lesson-filters");
+    filters.append(search, week);
     const allLabel = node("label", "klass-check");
     const all = node("input");
     all.type = "checkbox";
@@ -339,18 +384,33 @@ const lecturePicker = (() => {
     const list = node("ul", "lesson-options");
     const empty = node("p", "group-note");
     const stepOne = step(1, "勾选课时");
-    stepOne.append(search, selectionBar, list, empty);
+    stepOne.append(filters, selectionBar, list, empty);
     const stepTwo = step(2, "读取所选课时");
     const readActions = node("div", "klass-actions");
-    readActions.append(collect, collectText);
-    stepTwo.append(node("p", "group-note", "会在后台依次打开所选课时，读取视频来源或语音文本，不会打断当前播放。"),
-      readActions, batchStatus);
+    const exportGroup = node("div", "klass-export-group");
+    exportGroup.append(format, collectText);
+    readActions.append(collect, exportGroup, stopScan, retryScan);
+    const textHint = node("p", "group-note");
+    stepTwo.append(textHint,
+      readActions, scanProgress, batchStatus);
     const stepThree = step(3, "挑选画面并保存");
     const queueHint = node("p", "group-note", "默认勾选线路 2（屏幕画面）。来源未标注时可在下拉框改成教师、屏幕或学生画面。");
     const queueTools = node("div", "klass-actions");
-    queueTools.append(screensOnly, clearQueue);
+    queueTools.append(...presets.map(item => item.control), clearQueue);
     const queueEmpty = node("p", "klass-empty", "队列为空。完成第 2 步后，读取到的视频会出现在这里。");
-    stepThree.append(queueHint, queueTools, queueList, queueEmpty, startBatch, queueStatus);
+    function jumpToStep(step) {
+      const heading = step.querySelector("h4");
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+      content.scrollTop += heading.getBoundingClientRect().top - content.getBoundingClientRect().top - 10;
+      markJump();
+    }
+    const viewQueue = button("查看队列", () => jumpToStep(stepThree), "quiet");
+    viewQueue.hidden = true;
+    readActions.append(viewQueue);
+    const commit = node("div", "klass-actions klass-queue-commit");
+    commit.append(startBatch, button("返回选课", () => jumpToStep(stepOne), "quiet"));
+    stepThree.append(queueHint, queueTools, commit, queueStatus, queueList, queueEmpty);
     batch.append(batchLead, stepOne, stepTwo, stepThree);
 
     const footer = node("footer", "settings-footer");
@@ -371,7 +431,10 @@ const lecturePicker = (() => {
       content.append(section);
     }
     dialog.append(heading, jump, content, footer);
-    dialog.addEventListener("close", materials.close);
+    dialog.addEventListener("close", () => {
+      partialReady = false;
+      materials.close();
+    });
     content.addEventListener("scroll", markJump, { passive: true });
     let available = [];
 
@@ -407,8 +470,11 @@ const lecturePicker = (() => {
     }
 
     function filteredLessons() {
-      const query = search.value.trim().toLocaleLowerCase();
-      return available.filter(row => row.title.toLocaleLowerCase().includes(query));
+      const terms = search.value.toLocaleLowerCase().trim().split(/\s+/);
+      return available.filter(row => {
+        const text = (row.weekLabel + row.title).toLocaleLowerCase().replace(/\s+/g, "");
+        return (!week.value || row.weekLabel === week.value) && terms.every(term => text.includes(term));
+      });
     }
 
     function selectableLessons() {
@@ -422,21 +488,30 @@ const lecturePicker = (() => {
       all.indeterminate = count > 0 && !all.checked;
       all.disabled = scanning || submitting || !addresses.size;
       clear.disabled = scanning || submitting || !count;
-      selectFiltered.hidden = !search.value.trim();
+      selectFiltered.hidden = !search.value.trim() && !week.value;
       selectFiltered.disabled = scanning || submitting ||
         !filteredLessons().some(row => row.replay && !chosen.has(row.replay));
       selectionCount.textContent = `已选 ${count} / ${addresses.size} 节`;
       collect.disabled = scanning || submitting || !count;
+      format.disabled = scanning || submitting;
       collectText.disabled = collect.disabled;
+      stopScan.hidden = scanProgress.hidden = !scanning;
+      retryScan.hidden = scanning || !failedAddresses.length;
+      retryScan.disabled = submitting;
+      retryScan.textContent = `重试失败课时（${failedAddresses.length}）`;
       collect.textContent = count ? `读取所选课时（${count}）` : "读取所选课时";
-      collectText.textContent = count ? `批量下载转录 TXT（${count}）` : "批量下载转录 TXT";
+      const ready = [...chosen].filter(url => transcripts.has(url)).length;
+      const type = format.value === "srt" ? "字幕 SRT" : format.value === "both" ? " TXT + SRT" : "转录 TXT";
+      textHint.textContent = ready ? `转录已就绪 ${ready} / ${count} 节，${ready === count ? "可直接保存" + type + "。" : "仅需补读 " + (count - ready) + " 节。"}` :
+        "读取课时会同时获取视频和转录。只需转录或字幕时，可直接选择格式并批量下载。";
+      collectText.textContent = "批量下载" + type + (count ? `（${count}）` : "");
     }
 
     function renderList() {
       list.replaceChildren();
       const rows = filteredLessons();
       syncLessonSelection();
-      for (const { title: name, control, current, directory, replay } of rows) {
+      for (const { title: name, control, current, directory, replay, weekLabel } of rows) {
         const item = node("li", "lesson-row");
         const action = button(name, () => {
           if (!control.isConnected || (!directory && !visible(control))) {
@@ -446,7 +521,8 @@ const lecturePicker = (() => {
           dialog.close();
           control.click();
         }, "lesson-option");
-        action.disabled = current;
+        action.disabled = current || scanning || submitting;
+        if (weekLabel) action.prepend(node("span", "klass-chip", weekLabel));
         if (current) {
           action.setAttribute("aria-current", "true");
           action.append(node("span", "klass-chip accent", "正在播放"));
@@ -467,6 +543,8 @@ const lecturePicker = (() => {
           item.append(check);
         }
         item.append(action);
+        if (replay && transcripts.has(replay)) item.append(node("span", "klass-chip accent", "转录就绪"));
+        if (failedAddresses.includes(replay)) item.append(node("span", "klass-chip warn", "读取失败"));
         list.append(item);
       }
       empty.textContent = rows.length ? "" : search.value.trim() ? "本页没有匹配项。" : route() === "detail"
@@ -475,6 +553,8 @@ const lecturePicker = (() => {
 
     function showQueue({ items }) {
       queuedVideos = items;
+      viewQueue.hidden = commit.hidden = !items.length;
+      viewQueue.textContent = `查看队列（${items.length}）`;
       queueList.replaceChildren();
       const currentIds = new Set(items.map(item => item.id));
       for (const id of videoChoices.keys()) if (!currentIds.has(id)) videoChoices.delete(id);
@@ -524,6 +604,7 @@ const lecturePicker = (() => {
           row.append(check, role);
         } else row.append(check, name);
         const remove = button("移除", async () => {
+          generation++;
           try { showQueue(await batchRequest("queue-remove", { id: item.id })); }
           catch (error) { tone(queueStatus, error.message, "error"); }
         }, "quiet small");
@@ -534,8 +615,7 @@ const lecturePicker = (() => {
         group.append(row);
       }
       queueEmpty.hidden = items.length > 0;
-      screensOnly.disabled = !items.length || scanning || submitting;
-      clearQueue.disabled = screensOnly.disabled;
+      clearQueue.disabled = !items.length || scanning || submitting;
       syncLessonSelection();
       updateDownloadCount();
     }
@@ -547,14 +627,30 @@ const lecturePicker = (() => {
 
     function updateDownloadCount() {
       const count = queuedVideos.filter(item => videoChoices.get(item.id)?.checked).length;
+      for (const { label, control } of presets) {
+        const matching = queuedVideos.filter(item => label === "全部画面" || videoChoices.get(item.id)?.label === label);
+        const selected = matching.every(item => videoChoices.get(item.id).checked);
+        control.disabled = scanning || submitting || !queuedVideos.length || (!matching.length && label !== "全不选");
+        control.setAttribute("aria-pressed", String(!control.disabled && selected && count === matching.length));
+      }
       startBatch.disabled = !count || scanning || submitting;
       startBatch.textContent = count ? `下载已勾选的 ${count} 个视频` : "下载已勾选的视频";
     }
 
-    async function collectLessons(transcriptOnly) {
+    async function collectLessons(transcriptOnly, requested = [...chosen]) {
+      if (scanning || submitting) return;
+      const run = ++generation;
       const selectionAddress = location.href;
       const lessons = new Map(available.map(item => [item.replay, item.title]));
-      const addresses = [...chosen].filter(address => lessons.has(address));
+      const addresses = [...lessons.keys()].filter(url => url && requested.includes(url));
+      const output = format.value;
+      failedAddresses = [];
+      retryText = transcriptOnly;
+      stopRequested = false;
+      stopScan.disabled = false;
+      stopScan.textContent = "读完本节后停止";
+      scanProgress.max = addresses.length || 1;
+      scanProgress.value = 0;
       scanning = true;
       renderList();
       showQueue({ items: queuedVideos });
@@ -562,37 +658,67 @@ const lecturePicker = (() => {
       const files = [];
       let collected = 0;
       for (const [index, url] of addresses.entries()) {
-        if (location.href !== selectionAddress) break;
+        if (run !== generation) return;
+        if (stopRequested || location.href !== selectionAddress) break;
         tone(batchStatus, `正在读取 ${index + 1} / ${addresses.length} · ${lessons.get(url)}`);
         try {
-          const result = await batchRequest(transcriptOnly ? "transcript-scan" : "queue-scan", { url });
-          if (transcriptOnly) files.push(result.file);
+          const cached = transcriptOnly && transcripts.get(url);
+          const result = cached ? { file: cached } :
+            await batchRequest(transcriptOnly ? "transcript-scan" : "queue-scan", { url });
+          if (run !== generation) return;
+          if (result.file?.text && !result.file.name.endsWith("_部分转录.txt")) transcripts.set(url, result.file);
+          if (result.videoError) throw new Error(result.videoError);
+          if (transcriptOnly) {
+            const subtitle = output !== "txt" && replayFiles.subtitle(result.file);
+            const group = output === "srt" ? [subtitle] : output === "both" ? [result.file, subtitle] : [result.file];
+            files.push(group);
+          }
           else {
             collected += result.added;
-            showQueue(result);
+            queuedVideos = result.items;
           }
         } catch (error) {
+          if (run !== generation) return;
+          failedAddresses.push(url);
           failures.push(`${lessons.get(url)}：${error.message}`);
         }
+        scanProgress.value = index + 1;
       }
       if (location.href !== selectionAddress) {
         scanning = false;
         showQueue({ items: queuedVideos });
         return;
       }
-      if (transcriptOnly && files.length) {
-        try { await batchRequest("transcript-save", { files }); }
-        catch (error) { failures.push("打开保存页失败：" + error.message); }
+      let opened = false;
+      const partial = files.filter(group => /_部分转录\.(txt|srt)$/.test(group[0].name)).length;
+      const accepted = !partial || confirm(`选中的转录中有 ${partial} 节缺少时间戳或正文。仍要保存可用段落吗？文件名会注明「部分转录」。`);
+      if (transcriptOnly && files.length && accepted) {
+        try {
+          await batchRequest("transcript-save", { files: files.flat() });
+          opened = true;
+        }
+        catch (error) { failures.push("加入下载失败：" + error.message); }
       }
-      scanning = false;
-      renderList();
-      try { showQueue(await batchRequest("queue-list")); }
+      if (run !== generation) return;
+      try {
+        const result = await batchRequest("queue-list");
+        if (run === generation) queuedVideos = result.items;
+      }
       catch (error) { failures.push(error.message); }
-      const partial = files.filter(file => file.name.endsWith("_部分转录.txt")).length;
+      if (run !== generation) return;
+      scanning = false;
+      const remaining = addresses.slice(scanProgress.value);
+      if (remaining.length) {
+        chosen.clear();
+        for (const address of remaining) chosen.add(address);
+      }
+      renderList();
+      showQueue({ items: queuedVideos });
       const summary = transcriptOnly
-        ? (files.length ? `已读取 ${files.length} 节课的转录${partial ? `，其中 ${partial} 节不完整（文件名带「部分转录」）` : ""}，已加入 App 下载。` : "没有读到转录。")
-        : `已从 ${addresses.length - failures.length} 节课读取 ${collected} 个视频，见下方队列。`;
-      tone(batchStatus, summary + (failures.length ? ` 读取失败：${failures.join("；")}` : ""),
+        ? (files.length ? `已读取 ${files.length} 节课的转录${partial ? `，其中 ${partial} 节不完整（文件名带「部分转录」）` : ""}。` : "没有读到转录。")
+        : `已从 ${scanProgress.value - failedAddresses.length} 节课读取 ${collected} 个视频，见下方队列。`;
+      const stopped = remaining.length ? `已停止，剩余 ${remaining.length} 节已勾选。 ` : "";
+      tone(batchStatus, stopped + summary + (opened ? "已加入 App 下载。" : accepted ? "" : "已取消保存。") + (failures.length ? ` 读取失败：${failures.join("；")}` : ""),
         failures.length ? (files.length || collected ? "warn" : "error") : "ok");
     }
 
@@ -631,7 +757,12 @@ const lecturePicker = (() => {
 
     function refresh() {
       if (selectionPage !== location.href) {
+        generation++;
+        scanning = false;
+        failedAddresses = [];
         selectionPage = location.href;
+        transcripts.clear();
+        week.value = "";
         chosen.clear();
         showQueue({ items: [] });
         tone(batchStatus, "");
@@ -640,8 +771,16 @@ const lecturePicker = (() => {
       }
       available = entries();
       const detail = route() === "detail";
+      const weeks = new Set(available.map(row => row.weekLabel).filter(Boolean));
+      const currentWeek = week.value;
+      week.replaceChildren(new Option("全部周次", ""));
+      for (const name of weeks) week.add(new Option(name, name));
+      week.value = weeks.has(currentWeek) ? currentWeek : "";
+      week.hidden = !detail || !weeks.size;
       batch.querySelector("h3").textContent = detail ? "批量下载多节课" : "选择课程";
       batchLead.hidden = stepTwo.hidden = stepThree.hidden = !detail;
+      search.placeholder = detail ? "搜索课时，如 周五 第3节" : "搜索当前页的课程";
+      search.setAttribute("aria-label", search.placeholder);
       selectionBar.hidden = !detail;
       transcript.hidden = !detail;
       stepOne.querySelector("h4").hidden = !detail;
@@ -651,6 +790,20 @@ const lecturePicker = (() => {
       markJump();
     }
 
+    async function refreshQueue() {
+      if (!dialog.open || scanning || submitting || route() !== "detail") return;
+      const request = ++generation;
+      try {
+        const result = await batchRequest("queue-list");
+        if (request === generation && !submitting) showQueue(result);
+      } catch (error) {
+        if (request === generation) tone(queueStatus, error.message, "error");
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) void refreshQueue();
+    });
     search.addEventListener("input", renderList);
     document.addEventListener("loadedmetadata", () => { if (dialog.open) refreshInfo(); }, true);
     return {
@@ -662,7 +815,7 @@ const lecturePicker = (() => {
           refresh();
           dialog.showModal();
           content.scrollTop = 0;
-          if (route() === "detail") void batchRequest("queue-list").then(showQueue, error => tone(queueStatus, error.message, "error"));
+          if (route() === "detail") void refreshQueue();
         }
         if (section) show(section);
         else {

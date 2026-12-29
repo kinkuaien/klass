@@ -7,6 +7,7 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 
 const root = path.resolve(__dirname, "..", "..");
+const { fixture } = require("../../outputs/yunlecture/preview/fixture.cjs");
 const klass = path.join(root, "ios", "Klass");
 const web = path.join(klass, "Web");
 const port = Number(process.env.KLASS_FIXTURE_PORT || 18763);
@@ -97,10 +98,16 @@ async function waitForServer() {
 }
 
 async function open({ device = "iphone", colorScheme = "light", url = "/learn/", video, flags = [], viewport } = {}) {
-  const server = startFixture(video || process.env.KLASS_PREVIEW_VIDEO || path.join(root, "资料/模拟/示例录像.mp4"), flags);
-  await waitForServer();
-  const browser = await chromium.launch({ headless: true, executablePath: process.env.KLASS_CHROME || undefined,
+  const server = startFixture(video || process.env.KLASS_PREVIEW_VIDEO || path.join(fixture(), "录像.mp4"), flags);
+  let browser;
+  try {
+    await waitForServer();
+    browser = await chromium.launch({ headless: true, executablePath: process.env.KLASS_CHROME || undefined,
     args: ["--host-resolver-rules=MAP course.ynu.edu.cn ~NOTFOUND", "--autoplay-policy=no-user-gesture-required"] });
+  } catch (error) {
+    server.kill();
+    throw error;
+  }
   const spec = devices[device];
   const { insets, ...options } = spec;
   const context = await browser.newContext({ ...options, ...(viewport ? { viewport } : {}), userAgent, colorScheme, locale: "zh-CN" });
@@ -139,11 +146,7 @@ async function open({ device = "iphone", colorScheme = "light", url = "/learn/",
       case "tool": {
         const url = new URL(body.url, "klass-local://bundle/");
         if (url.pathname.endsWith("slides-panel.html")) return openTool("slides-panel.html", url.hash.slice(1));
-        if (url.pathname.endsWith("named-downloads.html")) {
-          const files = native.storage.session[url.hash.slice(1)] || [];
-          native.files.push(...files);
-        }
-        return null;
+        throw new Error("没有对应的原生工具");
       }
       case "scanOpen": {
         const id = "scan-" + Object.keys(native.scans).length;

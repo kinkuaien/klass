@@ -36,7 +36,7 @@
     </section>
     <section class="card" aria-labelledby="crop-title" id="workspace" hidden>
       <h2 id="crop-title">2. 预览与裁剪</h2>
-      <p class="hint">拖动进度条找一页投影片，确认画面后点「识别投影片」。</p>
+      <p class="hint">可先预览开始时间对应的画面，确认投影区域后识别。</p>
       <div class="preview">
         <video id="video" controls playsinline preload="auto"></video>
         <figure id="crop-figure">
@@ -53,14 +53,28 @@
           <label>下 % <input id="bottom" type="number" min="0" max="95" value="0"></label>
         </div>
       </details>
-      <div class="actions"><button id="extract" type="button" class="primary">识别投影片</button></div>
+      <div class="scan-options">
+        <label>从哪里开始<input id="scan-start" type="text" placeholder="00:00" autocomplete="off"></label>
+        <label>到哪里结束<input id="scan-end" type="text" placeholder="录像结尾" autocomplete="off"></label>
+        <label>识别灵敏度<select id="sensitivity">
+          <option value="normal">标准</option>
+          <option value="fine">细微变化也保留</option>
+          <option value="strong">减少相似页面</option>
+        </select></label>
+      </div>
+      <p class="hint">时间可填秒数或分:秒，例如 02:30。留空识别整节课。停止后可继续，修改范围、裁剪或灵敏度会重新识别。</p>
+      <div class="actions">
+        <button id="preview-start" type="button">预览起点</button>
+        <button id="extract" type="button" class="primary">识别投影片</button>
+        <button id="continue-scan" type="button" class="primary" hidden>继续识别</button>
+      </div>
     </section>
     <p id="status" role="status"></p>
     <progress id="progress" hidden aria-label="课件处理进度"></progress>
     <div class="actions"><button id="cancel" type="button" hidden>取消</button></div>
     <section class="card" id="output" aria-labelledby="output-title" hidden>
       <h2 id="output-title">3. 挑选页面并导出</h2>
-      <p class="hint">取消勾选标题页、过渡画面或重复页，再导出截图版 PPTX。</p>
+      <p class="hint">点缩略图放大检查。可取消勾选过渡画面或重复页，再导出截图版 PPTX。</p>
       <div class="actions frame-tools">
         <button id="select-all" type="button">全选</button>
         <button id="select-none" type="button">全不选</button>
@@ -72,5 +86,14 @@
   </main>
 </div>
 <script src="vendor/pptxgen.bundle.js"></script>
+<dialog id="zoom" aria-label="查看投影片">
+  <img alt="">
+  <div class="actions">
+    <button id="previous-frame" type="button">上一页</button>
+    <button id="toggle-frame" type="button" class="primary"></button>
+    <button id="next-frame" type="button">下一页</button>
+    <button id="close-zoom" type="button">关闭</button>
+  </div>
+</dialog>
 <script src="slides-panel.js"></script>
 </html>

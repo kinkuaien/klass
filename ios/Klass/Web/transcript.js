@@ -34,14 +34,17 @@ const transcriptExport = (() => {
     ].join("\n");
   }
 
-  function download(title, report) {
-    const { skipped } = report;
-    const stem = [...title.replace(/[<>:"/\\|?*\x00-\x1f]/g, " ").trim()].slice(0, 72).join("").trim();
-    const text = format(title, report);
-    const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+  function download(title, report, type = "txt") {
+    const lesson = lecturePicker.metadata();
+    let stem;
+    try { stem = replayFiles.title({ ...lesson, section: replayFiles.section(location.href) }); }
+    catch { stem = replayFiles.safe(title) || "课堂回放"; }
+    const source = replayFiles.transcript(stem, report.skipped.length > 0, format(title, report), lesson?.duration);
+    const { name, text } = type === "srt" ? replayFiles.subtitle(source) : source;
+    const url = URL.createObjectURL(new Blob(["\uFEFF", text], { type: "text/plain;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = (stem || "课堂回放") + (skipped.length ? " - 部分转录.txt" : " - 转录.txt");
+    link.download = name;
     link.hidden = true;
     document.body.append(link);
     link.click();
@@ -59,8 +62,8 @@ const transcriptExport = (() => {
     return { state: !report.total ? "empty" : !report.lines.length ? "invalid" : report.skipped.length ? "partial" : "ready", report };
   }
 
-  function save(report) {
-    download(lecturePicker.metadata()?.title || "课堂回放", report);
+  function save(report, type) {
+    download(lecturePicker.metadata()?.title || "课堂回放", report, type);
   }
 
   function sync(show) {
@@ -79,6 +82,11 @@ const transcriptExport = (() => {
     button.textContent = "下载转录 TXT";
     button.className = "klass-transcript-download";
     button.title = "带时间戳的 UTF-8 文本，每段一行";
+    const subtitle = document.createElement("button");
+    subtitle.type = "button";
+    subtitle.textContent = "字幕 SRT";
+    subtitle.title = "下载可在播放器加载的字幕，段落结束时间按下一段估算";
+    subtitle.setAttribute("aria-label", "下载字幕 SRT");
     const status = document.createElement("span");
     status.className = "klass-transcript-status";
     status.setAttribute("role", "status");
@@ -94,7 +102,9 @@ const transcriptExport = (() => {
       partial.hidden = cancel.hidden = true;
       preview = null;
     }
-    function prepare(confirmed = false) {
+    let format = "txt";
+    function prepare(type, confirmed = false) {
+      format = type;
       const accepted = confirmed ? preview : null;
       clearChoice();
       if (panel.querySelector(".voice_search_box input")?.value.trim()) {
@@ -113,28 +123,51 @@ const transcriptExport = (() => {
       }
       const title = lecturePicker.metadata()?.title || "课堂回放";
       if (skipped.length) {
-        const signature = JSON.stringify([location.href, title, lines, skipped]);
+        const signature = JSON.stringify([location.href, title, type, lines, skipped]);
         if (!lines.length || signature !== accepted) {
           tone(`转录不完整：页面共 ${total} 段，可导出 ${lines.length} 段。未导出：${skipped.join("、")}。`, "warn");
           if (lines.length) {
             preview = signature;
+            partial.textContent = "仅下载可用段落 " + type.toUpperCase();
             partial.hidden = cancel.hidden = false;
           }
           return;
         }
       }
-      download(title, report);
+      try { download(title, report, type); }
+      catch (error) { return tone(error.message, "warn"); }
       tone("已下载 " + lines.length + (skipped.length ? " / " + total + " 段（部分转录）" : " 段，含时间戳"), "ok");
     }
     clearChoice();
-    button.addEventListener("click", () => prepare());
-    partial.addEventListener("click", () => { prepare(true); button.focus(); });
+    button.addEventListener("click", () => prepare("txt"));
+    subtitle.addEventListener("click", () => prepare("srt"));
+    const focusChoice = () => (format === "srt" ? subtitle : button).focus();
+    partial.addEventListener("click", () => { prepare(format, true); focusChoice(); });
     cancel.addEventListener("click", () => {
       clearChoice();
       tone("已取消下载。");
-      button.focus();
+      focusChoice();
     });
-    controls.append(button, status, partial, cancel);
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.textContent = "复制转录";
+    copy.title = "复制带时间戳的正文";
+    copy.addEventListener("click", async () => {
+      clearChoice();
+      const result = state();
+      if (result.state === "search") return tone("请先清空搜索，再复制完整转录。", "warn");
+      if (result.state === "plain") return tone("请先关闭「纯文本」，以保留时间戳。", "warn");
+      if (!result.report?.lines.length) return tone("暂未读到带时间戳的正文。", "warn");
+      const { lines, skipped } = result.report;
+      if (skipped.length && !confirm(`有 ${skipped.length} 段缺少时间戳或正文，仅复制可用的 ${lines.length} 段？`)) return;
+      try {
+        await navigator.clipboard.writeText(lines.map(({ timestamp, text }) => `[${timestamp}] ${text}`).join("\n"));
+        tone(`已复制 ${lines.length} 段，含时间戳。`, "ok");
+      } catch {
+        tone("浏览器未允许复制，可改用「下载转录 TXT」。", "warn");
+      }
+    });
+    controls.append(button, subtitle, copy, status, partial, cancel);
     toolbar.after(controls);
   }
 
@@ -156,7 +189,7 @@ const transcriptExport = (() => {
         !panel.querySelector(".voice_search_wrapper .el-switch:is(.is-checked, [aria-checked=true])")) {
       const report = inspect(panel);
       if (report.lines.length) {
-        reply({ course: lesson.course, date: lesson.date, count: report.lines.length,
+        reply({ course: lesson.course, date: lesson.date, count: report.lines.length, duration: lesson.duration,
           partial: Boolean(report.skipped.length), text: format(lesson.title, report) });
         return;
       }

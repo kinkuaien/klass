@@ -46,16 +46,11 @@ const replayMaterials = (() => {
 
   const channelNames = roles.map(([name]) => name);
 
-  // 与 worker.js 的 replayTitle 保持同一格式，用于在下载前预览文件名。
   function previewName({ course, date, label, extension }) {
-    const section = new URL(location.href).searchParams.get("realSection");
-    const match = typeof date === "string" && date.trim().match(/^(\d{1,2})\s*月\s*(\d{1,2})\s*日$/);
-    const month = Number(match?.[1]);
-    const day = Number(match?.[2]);
-    if (!match || month < 1 || month > 12 || day < 1 || day > new Date(2024, month, 0).getDate() ||
-      !/^[1-9]\d?$/.test(section || "")) return "";
-    const name = String(course || "").replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ").trim().slice(0, 72) || "课程";
-    return `${month} 月 ${day} 日 第 ${section} 节 ${name}_${label}.${extension}`;
+    try {
+      const stem = replayFiles.title({ course, date, section: replayFiles.section(location.href) });
+      return stem + "_" + label + "." + extension;
+    } catch { return ""; }
   }
 
   function mount({ node, button }) {
@@ -155,12 +150,16 @@ const replayMaterials = (() => {
     const frameUrl = chrome.runtime.getURL("study-panel.html");
     const frameOrigin = new URL(frameUrl).origin;
     let lesson;
+    function resourceTitle() {
+      try { return replayFiles.title({ ...lesson, section: replayFiles.section(location.href) }); }
+      catch { return lesson.title; }
+    }
     const transcriptStatus = notice();
     const send = () => {
       if (!lesson || !guide.open || !frame.isConnected) return;
       const transcript = transcriptExport.current();
       frame.contentWindow?.postMessage({
-        type: "klass-study-materials", id: location.pathname + location.search, title: lesson.title, transcript,
+        type: "klass-study-materials", id: location.pathname + location.search, title: resourceTitle(), transcript,
       }, frameOrigin);
       tone(transcriptStatus, transcript ? `已读取 ${transcript.split("\n").length} 段带时间戳的转录。` :
         "没有读到带时间戳的转录：请先在右栏打开「语音文本」，清空搜索并关闭纯文本；也可以直接在下方粘贴。",
@@ -172,7 +171,7 @@ const replayMaterials = (() => {
     study.append(guide);
     frame.remove();
     readRow.replaceChildren(button("打开教辅与习题", () => klassNative("study", {
-      title: lesson.title, transcript: transcriptExport.current(), id: lesson.address,
+      title: resourceTitle(), transcript: transcriptExport.current(), id: location.pathname + location.search,
     }), "primary"));
 
     function showPreview(url, label) {
@@ -204,7 +203,7 @@ const replayMaterials = (() => {
       const channels = candidates.some(source => source.channel);
       tone(status, candidates.length ? (channels ? "" : "未标注的画面可先预览，再指定画面名称。")
         : "还没有检测到视频来源。等播放器加载后点「重新检测画面」。", candidates.length ? "info" : "warn");
-      for (const [label] of roles) {
+      for (const label of ["屏幕画面", "教师画面", "学生画面"]) {
         const matches = candidates.filter(source => source.label === label);
         const channel = matches[0]?.channel || channelNames.indexOf(label) + 1;
         const item = node("li", "klass-feed");
@@ -240,7 +239,7 @@ const replayMaterials = (() => {
           }));
         tone(slideStatus, "正在打开课件提取工具…");
         const result = await chrome.runtime.sendMessage({
-          target: "klass-media", type: "open-slides", candidates, title: lesson.title,
+          target: "klass-media", type: "open-slides", candidates, title: resourceTitle(),
         });
         if (!result?.ok) throw new Error(result?.error || "无法打开课件提取工具。");
         tone(slideStatus, candidates.length ? "已在 App 内打开课件提取工具。" :
@@ -296,7 +295,7 @@ const replayMaterials = (() => {
           if (!source.label) throw new Error("请先为这一路指定教师、学生或屏幕画面。");
           const current = lecturePicker.metadata();
           save.disabled = true;
-          record("正在打开保存页…", "info");
+          record("正在加入 App 下载…", "info");
           const result = await chrome.runtime.sendMessage({
             target: "klass-media", type: "save-named", url: source.url, extension: source.extension, label,
             course: current?.course || lesson.course, date: dateInput.value || current?.date,

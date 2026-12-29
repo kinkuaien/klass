@@ -10,11 +10,15 @@ const capture = document.createElement("canvas");
 const capturer = capture.getContext("2d");
 const ticket = location.hash.slice(1);
 let title = "课堂课件";
+let courseTitle = title;
 let sources = [];
 let frames = [];
 let active;
 let videoUrl;
 let temporary;
+let checkpoint;
+let zoomIndex = 0;
+const scanOptions = ["scan-start", "scan-end", "sensitivity", ...selections];
 
 function status(text, tone = "info") {
   field("status").textContent = text;
@@ -54,7 +58,9 @@ function updateProgress(value, maximum = 0) {
 }
 
 function setBusy(busy, cancellable = false) {
-  for (const id of ["load", "file", "source", "extract", "export", ...selections]) field(id).disabled = busy;
+  for (const id of ["load", "file", "source", "preview-start", "extract", "continue-scan", "export", ...scanOptions]) field(id).disabled = busy;
+  field("continue-scan").hidden = !checkpoint || busy;
+  field("extract").textContent = checkpoint && !busy ? "重新识别" : "识别投影片";
   field("cancel").hidden = !busy || !cancellable;
   if (!busy) field("progress").hidden = true;
 }
@@ -96,6 +102,9 @@ function clearMedia() {
 }
 
 function clearFrames() {
+  checkpoint = null;
+  field("zoom").close();
+  field("zoom").querySelector("img").removeAttribute("src");
   for (const frame of frames) URL.revokeObjectURL(frame.url);
   frames = [];
   field("frames").replaceChildren();
@@ -115,10 +124,15 @@ async function loadVideo(file, signal) {
 
 async function fetchVideo(url, signal) {
   const response = await fetch(url, { credentials: "omit", signal, redirect: "error" });
-  if (!response.ok || !response.body) throw new Error(`录像服务返回 HTTP ${response.status}。`);
+  if (response.status !== 200 || !response.body) throw new Error(`录像服务返回 HTTP ${response.status}。`);
   const mime = response.headers.get("Content-Type") || "";
   if (/^(?:text\/|application\/(?:json|xml))/i.test(mime)) throw new Error("该地址返回的是网页或错误信息。");
-  const total = Number(response.headers.get("Content-Length"));
+  const total = response.headers.has("Content-Encoding") ? 0 : Number(response.headers.get("Content-Length"));
+  const quota = await navigator.storage.estimate().catch(() => ({}));
+  if (total > 0 && quota.quota - quota.usage < total) {
+    await response.body.cancel();
+    throw new Error("临时空间不足，请腾出空间或直接选择本机录像。");
+  }
   const root = await navigator.storage.getDirectory();
   const name = `klass-slides-${crypto.randomUUID()}`;
   const handle = await root.getFileHandle(name, { create: true });
@@ -136,6 +150,9 @@ async function fetchVideo(url, signal) {
       }
       controller.enqueue(chunk);
     },
+    flush() {
+      if (!received || (total && received !== total)) throw new Error("录像为空或传输不完整。");
+    },
   });
   await response.body.pipeThrough(meter).pipeTo(writer, { signal });
   return handle.getFile();
@@ -146,6 +163,7 @@ async function loadSource(openFile) {
   const controller = new AbortController();
   active = controller;
   field("workspace").hidden = true;
+  field("scan-start").value = field("scan-end").value = "";
   cropPreview.hidden = true;
   clearFrames();
   try {
@@ -175,6 +193,8 @@ field("load").addEventListener("click", async () => {
     return;
   }
   void loadSource(async signal => {
+    title = courseTitle;
+    field("lesson").textContent = title;
     status("正在读取在线录像…");
     updateProgress(0);
     try { return await fetchVideo(source.url, signal); }
@@ -189,7 +209,9 @@ field("file").addEventListener("change", event => {
   const file = event.target.files[0];
   if (!file) return;
   event.target.value = "";
-  if (!sources.length) title = file.name.replace(/\.[^.]+$/, "");
+  title = file.name.replace(/\.[^.]+$/, "");
+  field("lesson").textContent = title;
+  field("lesson").hidden = false;
   void loadSource(async () => file);
 });
 
@@ -236,10 +258,13 @@ function fingerprint(bounds) {
   return gray;
 }
 
-function difference(first, second) {
+function similar(first, second, fraction) {
+  const limit = fraction * first.length;
   let changed = 0;
-  for (let i = 0; i < first.length; i++) if (Math.abs(first[i] - second[i]) >= 22) changed++;
-  return changed / first.length;
+  for (let i = 0; i < first.length; i++) {
+    if (Math.abs(first[i] - second[i]) >= 22 && ++changed >= limit) return false;
+  }
+  return true;
 }
 
 async function seek(seconds, signal) {
@@ -265,37 +290,124 @@ function addFrame(blob, time, signature) {
   check.checked = true;
   label.append(check, `第 ${frames.length + 1} 页 · ${clock(time)}`);
   check.addEventListener("change", updateCount);
-  row.append(image, label);
+  const enlarge = document.createElement("button");
+  enlarge.type = "button";
+  enlarge.className = "enlarge";
+  enlarge.setAttribute("aria-label", "放大查看" + image.alt);
+  enlarge.append(image);
+  const index = frames.length;
+  enlarge.addEventListener("click", () => showFrame(index));
+  row.append(enlarge, label);
   field("frames").append(row);
+  frame.time = time;
   frame.check = check;
   frames.push(frame);
   updateCount();
 }
 
-field("extract").addEventListener("click", async () => {
+function showFrame(index) {
+  const frame = frames[index];
+  if (!frame) return;
+  zoomIndex = index;
+  const zoom = field("zoom");
+  const image = zoom.querySelector("img");
+  image.src = frame.url;
+  image.alt = `投影片第 ${index + 1} 页`;
+  field("previous-frame").disabled = index === 0;
+  field("next-frame").disabled = index + 1 === frames.length;
+  field("toggle-frame").textContent = (frame.check.checked ? "取消选择" : "选择") + `第 ${index + 1} 页 · ${clock(frame.time)}`;
+  if (!zoom.open) zoom.showModal();
+}
+field("previous-frame").onclick = () => showFrame(zoomIndex - 1);
+field("next-frame").onclick = () => showFrame(zoomIndex + 1);
+field("toggle-frame").onclick = () => {
+  const frame = frames[zoomIndex];
+  frame.check.checked = !frame.check.checked;
+  updateCount();
+  showFrame(zoomIndex);
+};
+field("close-zoom").onclick = () => field("zoom").close();
+field("zoom").addEventListener("keydown", event => {
+  if (event.key === "ArrowLeft") showFrame(zoomIndex - 1);
+  else if (event.key === "ArrowRight") showFrame(zoomIndex + 1);
+  else return;
+  event.preventDefault();
+});
+
+function timeInput(id, fallback) {
+  const raw = field(id).value.trim().replaceAll("：", ":");
+  if (!raw) return fallback;
+  if (!/^(?:\d+:){0,2}\d+(?:\.\d+)?$/.test(raw)) throw new Error("时间格式无效，请填写秒数、分:秒或时:分:秒。");
+  const parts = raw.split(":").map(Number);
+  if (parts.slice(1).some(n => n >= 60)) throw new Error("时间格式无效，冒号后的数字必须小于 60。");
+  return parts.reduce((sum, n) => sum * 60 + n, 0);
+}
+
+for (const id of scanOptions) field(id).addEventListener("input", () => {
+  if (!checkpoint) return;
+  checkpoint = null;
+  field("continue-scan").hidden = true;
+  field("extract").textContent = "识别投影片";
+  status("条件已改变。下一次识别会重做所选时段，已选页面仍可导出。");
+});
+
+field("preview-start").addEventListener("click", async () => {
+  if (active) return;
+  active = new AbortController();
+  setBusy(true, true);
+  try {
+    const start = timeInput("scan-start", 0);
+    const duration = video.duration;
+    if (!(start < duration)) throw new Error("开始时间须早于录像结尾。");
+    video.pause();
+    await seek(start, active.signal);
+    active.signal.throwIfAborted();
+    status("正在预览 " + clock(start) + " 的画面。");
+  } catch (error) { status(error.name === "AbortError" ? "已取消。" : error.message, "warn"); }
+  finally {
+    active = null;
+    setBusy(false);
+    showCrop();
+  }
+});
+
+field("extract").addEventListener("click", () => scan(false));
+field("continue-scan").addEventListener("click", () => scan(true));
+async function scan(resume) {
+  if (active || (resume && !checkpoint)) return;
   const controller = new AbortController();
   active = controller;
   const { signal } = controller;
   setBusy(true, true);
-  clearFrames();
-  field("output").hidden = false;
   const extractTitle = field("output-title");
   extractTitle.textContent = "正在识别投影片…";
   video.pause();
   try {
     const bounds = crop();
+    const duration = video.duration;
+    const start = timeInput("scan-start", 0);
+    const stop = timeInput("scan-end", duration);
+    if (!(start < stop && stop <= duration)) {
+      throw new Error("请检查时间范围，开始要早于结束，且结束不能超过录像时长。");
+    }
+    const end = Math.max(start, stop - 0.08);
+    const tolerance = { normal: 0.025, fine: 0.01, strong: 0.05 }[field("sensitivity").value];
+    if (!resume) clearFrames();
+    video.controls = false;
+    field("output").hidden = false;
     const scale = Math.min(1, 1600 / Math.max(bounds[2], bounds[3]));
     capture.width = Math.max(1, Math.round(bounds[2] * scale));
     capture.height = Math.max(1, Math.round(bounds[3] * scale));
-    const step = Math.max(1, video.duration / 1600);
-    const end = Math.max(0, video.duration - 0.08);
-    let previous;
-    for (let time = 0; ; time = Math.min(time + step, end)) {
+    const interval = Math.max(1, (stop - start) / 1600);
+    let previous = checkpoint?.previous;
+    for (let time = checkpoint?.time ?? start; ; time = Math.min(time + interval, end)) {
+      checkpoint = { time, previous };
       await seek(time, signal);
+      signal.throwIfAborted();
       const signature = fingerprint(bounds);
-      const stable = previous && difference(signature, previous) < 0.045;
-      const distinct = !frames.some(frame => difference(signature, frame.signature) < 0.025);
-      if (distinct && (stable || time === end && !frames.length)) {
+      const stable = previous && similar(signature, previous, Math.min(0.045, tolerance * 1.8));
+      const candidate = stable || time === end && !frames.length;
+      if (candidate && !frames.some(frame => similar(signature, frame.signature, tolerance))) {
         capturer.drawImage(video, ...bounds, 0, 0, capture.width, capture.height);
         const blob = await jpeg();
         if (signal.aborted) throw signal.reason;
@@ -303,15 +415,17 @@ field("extract").addEventListener("click", async () => {
         addFrame(blob, time, signature);
       }
       previous = signature;
-      updateProgress(time, video.duration);
-      status(`识别中 · ${clock(time)} / ${clock(video.duration)} · ${frames.length} 页`);
+      updateProgress(time - start, stop - start);
+      status(`识别中 · ${clock(time)} / ${clock(stop)} · ${frames.length} 页`);
       if (time >= end) break;
     }
+    checkpoint = null;
     status(`已识别 ${frames.length} 页。勾选需要的投影片后下载。`, "ok");
   } catch (error) {
-    status(error.name === "AbortError" ? `已停止，已识别的 ${frames.length} 页可以导出。` : error.message,
+    status(error.name === "AbortError" ? `已停止，保留 ${frames.length} 页。可点「继续识别」接着处理。` : error.message,
       error.name === "AbortError" ? "info" : "error");
   } finally {
+    video.controls = true;
     extractTitle.textContent = "3. 挑选页面并导出";
     field("output").hidden = !frames.length;
     if (frames.length) step("step-export");
@@ -319,7 +433,7 @@ field("extract").addEventListener("click", async () => {
     active = null;
     setBusy(false);
   }
-});
+}
 
 field("export").addEventListener("click", async () => {
   const selected = frames.filter(frame => frame.check.checked);
@@ -344,7 +458,7 @@ field("export").addEventListener("click", async () => {
       });
       pptx.addSlide().addImage({ data, x: 0, y: 0, w: width, h: height });
     }
-    const filename = title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ").trim().slice(0, 75) || "课堂";
+    const filename = Array.from(title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ").trim()).slice(0, 53).join("") || "课堂";
     await pptx.writeFile({ fileName: filename + "_课件.pptx" });
     status(`已导出 ${selected.length} 页，文件名为「${filename}_课件.pptx」。`, "ok");
   } catch (error) { status(`PPTX 导出失败：${error.message}`, "error"); }
@@ -356,7 +470,7 @@ if (/^klassSlides:[\da-f-]{36}$/.test(ticket)) {
     const lesson = result[ticket];
     if (!lesson) return;
     void chrome.storage.session.remove(ticket);
-    title = lesson.title || title;
+    title = courseTitle = lesson.title || title;
     field("lesson").textContent = title;
     field("lesson").hidden = false;
     sources = lesson.sources;

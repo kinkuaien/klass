@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "klass",
-  "version": "0.15.2",
+  "version": "0.16.0",
   "minimum_chrome_version": "116",
   "description": "美化云大学堂课程首页和回放，下载录像、课件与转录",
   "permissions": [
@@ -32,7 +32,7 @@
   "content_scripts": [{
     "matches": ["https://course.ynu.edu.cn/learn/*"],
     "css": ["appearance/page.css", "appearance/ynu.css", "appearance/home.css"],
-    "js": ["lessons.js", "transcript.js", "replay-materials.js", "appearance/preferences.js", "appearance/player.js", "appearance/interface.js", "appearance/start.js", "appearance/home.js"],
+    "js": ["replay-files.js", "lessons.js", "transcript.js", "replay-materials.js", "appearance/preferences.js", "appearance/player.js", "appearance/interface.js", "appearance/start.js", "appearance/home.js"],
     "run_at": "document_idle"
   }, {
     "matches": ["https://course.ynu.edu.cn/unifiedplatform/*"],

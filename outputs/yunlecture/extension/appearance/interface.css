@@ -644,7 +644,19 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .klass-queue-row > .klass-file-name { flex-basis: 100%; margin: 0 0 0 26px; }
 .klass-row-error { flex-basis: 100%; margin-left: 26px; color: var(--error-fg); font-size: 12px; }
 .klass-empty { margin-top: 8px; padding: 14px; border: 1px dashed var(--line-strong); border-radius: 12px; color: var(--quiet); font-size: 13px; text-align: center; }
-#klass-multi > .klass-step:last-child > .primary { margin-top: 12px; }
+.klass-queue-commit {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin-top: 4px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.klass-queue-row :is(input, select, button) { scroll-margin-top: 68px; }
+@media (max-height: 500px), (max-width: 370px) {
+  .klass-queue-commit { position: static; }
+}
 .lesson-picker input[type="search"] { padding: 8px 11px; }
 
 /* ---------- 窄窗口 ---------- */
@@ -675,3 +687,28 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .klass-progress { display: block; width: 100%; height: 6px; margin-top: 12px; accent-color: var(--accent-strong); }
 .klass-actions .quiet[aria-pressed="true"] { background: var(--highlight); color: var(--accent-text); border-color: var(--accent-text); }
 .lesson-option .klass-chip.accent { margin-inline-start: auto; }
+
+.klass-lesson-filters, .klass-export-group { display: flex; align-items: stretch; gap: 8px; }
+.klass-lesson-filters input { flex: 1; min-width: 0; }
+.klass-export-group { flex-wrap: wrap; }
+.klass-format { max-width: 100%; min-height: 36px; border: 1px solid var(--line-strong); background: var(--surface); border-radius: 9px; padding: 5px 9px; }
+.klass-chip.warn { color: var(--warn-fg); background: var(--warn-bg); }
+.lesson-row > .klass-chip { margin-right: 6px; }
+@media (max-width: 540px) {
+  .lesson-row { flex-wrap: wrap; padding-block: 3px; }
+  .lesson-option { flex-wrap: wrap; gap: 4px; padding: 6px; }
+  .lesson-option .klass-chip.accent { margin-inline-start: 0; }
+  .klass-export-group { width: 100%; order: 1; }
+  .klass-queue-commit button { padding-inline: 8px; }
+  .klass-export-group button { flex: 1 1 auto; }
+}
+
+@media (max-width: 510px) and (min-height: 510px) {
+  .klass-jump {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .klass-jump-item { padding-inline: 4px; min-height: 36px; }
+  .klass-jump:not(:has(button:not([hidden]) ~ button:not([hidden]))) { grid-template-columns: 1fr; }
+}

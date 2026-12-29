@@ -160,7 +160,9 @@
       button.textContent = "筛选";
       button.addEventListener("click", () => {
         filtersOpen = !filtersOpen;
-        schedule();
+        // 触摸和键盘操作即时更新，下一次页面重绘仍沿用此状态。
+        root.dataset.klassFiltersOpen = String(filtersOpen);
+        button.setAttribute("aria-expanded", String(filtersOpen));
       });
       const summary = document.createElement("span");
       summary.className = "klass-catalog-semester";

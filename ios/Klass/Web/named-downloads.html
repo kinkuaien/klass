@@ -14,20 +14,26 @@
   </header>
   <main>
     <section class="card" aria-labelledby="files-title">
-      <div class="files-head">
-        <h2 id="files-title">待保存文件</h2>
-        <span id="summary" aria-live="polite"></span>
+      <div class="save-controls">
+        <div class="files-head">
+          <h2 id="files-title">保存进度</h2>
+          <span id="summary" aria-live="polite"></span>
+        </div>
+        <progress id="overall" aria-label="已保存文件数" value="0"></progress>
+        <div class="actions">
+          <button id="authorize" type="button" class="primary" disabled>允许读取录像来源</button>
+          <button id="save" type="button" class="primary" disabled>选择文件夹并保存</button>
+          <button id="retry" type="button" hidden>在原文件夹重试</button>
+          <button id="pending" type="button" hidden aria-pressed="false">只看未完成</button>
+          <button id="cancel" type="button" hidden>停止保存</button>
+        </div>
+        <p id="status" role="status"></p>
       </div>
       <ul id="files"></ul>
-      <div class="actions">
-        <button id="authorize" type="button" class="primary" disabled>允许读取录像来源</button>
-        <button id="save" type="button" class="primary" disabled>选择文件夹并保存</button>
-        <button id="cancel" type="button" hidden>停止保存</button>
-      </div>
-      <p id="status" role="status"></p>
-      <p class="hint">保存期间请保持此标签页打开。已完成的视频会自动从回放页的下载队列移除。</p>
+      <p id="save-note" class="hint">保存期间请保持此标签页打开。已完成的视频会自动从回放页的下载队列移除。</p>
     </section>
   </main>
 </div>
+<script src="save-tickets.js"></script>
 <script src="named-downloads.js"></script>
 </html>

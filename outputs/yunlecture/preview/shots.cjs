@@ -6,6 +6,7 @@ const { pathToFileURL } = require("node:url");
 const { chromium } = require("playwright");
 const { openReplay } = require("./harness.cjs");
 
+const { fixture } = require("./fixture.cjs");
 const output = resolve(process.argv[2] || join(__dirname, "screenshots"));
 const only = process.argv[3] ? new RegExp(process.argv[3]) : null;
 
@@ -57,7 +58,7 @@ const cases = [
   { name: "09-桌面1280-课程与录像-批量队列", viewport: { width: 1280, height: 800 },
     async flow(page) {
       await fillQueue(page);
-      await tools(page).getByRole("heading", { name: /挑选画面并保存/ }).scrollIntoViewIfNeeded();
+      await tools(page).getByRole("button", { name: /^查看队列/ }).click();
       await page.waitForTimeout(400);
     } },
   { name: "10-桌面1280-保存页", viewport: { width: 1280, height: 800 },
@@ -87,10 +88,10 @@ const cases = [
 ];
 
 const reviewCases = [
-  { name: "20-离线复习页-浅色", file: "中文试听课/复习.html", viewport: { width: 1280, height: 860 } },
-  { name: "21-离线复习页-深色", file: "中文试听课/复习.html", viewport: { width: 1280, height: 860 }, colorScheme: "dark" },
-  { name: "22-离线教辅页", file: "中文试听课/教辅.html", viewport: { width: 1280, height: 860 } },
-  { name: "23-离线复习页-手机", file: "演示课时/复习.html", viewport: { width: 390, height: 844 }, full: true },
+  { name: "20-离线复习页-浅色", file: "复习.html", viewport: { width: 1280, height: 860 } },
+  { name: "21-离线复习页-深色", file: "复习.html", viewport: { width: 1280, height: 860 }, colorScheme: "dark" },
+  { name: "22-离线教辅页", file: "教辅.html", viewport: { width: 1280, height: 860 } },
+  { name: "23-离线复习页-手机", file: "复习.html", viewport: { width: 390, height: 844 }, full: true },
 ];
 
 async function shoot(item) {
@@ -121,7 +122,7 @@ async function shootReview(browser, item) {
   const context = await browser.newContext({ viewport: item.viewport, colorScheme: item.colorScheme || "light" });
   try {
     const page = await context.newPage();
-    await page.goto(pathToFileURL(join(__dirname, "..", item.file)).href);
+    await page.goto(pathToFileURL(join(fixture(), item.file)).href);
     await page.waitForTimeout(800);
     await page.screenshot({ path: join(output, item.name + ".png"), fullPage: Boolean(item.full) });
     console.log("已保存", item.name);

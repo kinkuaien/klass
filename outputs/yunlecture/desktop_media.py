@@ -20,6 +20,19 @@ def recording_title(path):
     return RECORDING_STAMP.sub("", path.stem, count=1).strip() or path.stem
 
 
+def matching_transcript(video):
+    """仅按完整的课时文件名匹配，优先完整 TXT，再选完整 SRT。"""
+    match = re.fullmatch(r"(.+)_(?:教师|学生|屏幕)画面(?: \(\d+\))?", video.stem)
+    if not match:
+        return None
+    for kind in ("转录", "部分转录"):
+        for suffix in ("txt", "srt"):
+            candidate = video.with_name(f"{match[1]}_{kind}.{suffix}")
+            if candidate.is_file():
+                return candidate
+    return None
+
+
 def recent_recordings(folder, limit=50):
     videos = []
     if folder.is_dir():

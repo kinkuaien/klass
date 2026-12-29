@@ -47,6 +47,51 @@ def video_duration(video):
     return duration
 
 
+def compatible_mp4(source):
+    """优先保留浏览器已能播放的 H.264 录像，其他格式使用原转码流程。"""
+    if source.suffix.lower() not in {".mp4", ".m4v"}:
+        return False
+    probe = subprocess.run([
+        "ffprobe", "-v", "error", "-show_entries",
+        "stream=codec_type,codec_name,width,height,pix_fmt:stream_tags=rotate:stream_side_data=rotation",
+        "-of", "json", str(source),
+    ], capture_output=True, text=True)
+    if probe.returncode:
+        return False
+    try:
+        streams = json.loads(probe.stdout)["streams"]
+        video = next(item for item in streams if item["codec_type"] == "video")
+        audio = next((item for item in streams if item["codec_type"] == "audio"), None)
+        return (video["codec_name"] == "h264" and video.get("pix_fmt") == "yuv420p"
+                and all(video.get(key, 0) > 0 and not video[key] % 2 for key in ("width", "height"))
+                and not int(video.get("tags", {}).get("rotate", 0))
+                and not any(item.get("rotation", 0) for item in video.get("side_data_list", []))
+                and (audio is None or audio["codec_name"] == "aac"))
+    except (ValueError, KeyError, TypeError, StopIteration):
+        return False
+
+
+def prepare_video(source, output, *, transcode=False):
+    if output.exists() or output.is_symlink():
+        raise FileExistsError("目标录像已存在，请选择新的输出位置")
+    inputs = ("-i", source, "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1", "-map_chapters", "-1")
+    if not transcode and compatible_mp4(source):
+        print("正在无损封装 MP4，保留原画质", flush=True)
+        try:
+            ffmpeg(*inputs, "-c", "copy", "-movflags", "+faststart", output)
+            if abs(video_duration(source) - video_duration(output)) <= 0.5:
+                return "copy"
+        except (subprocess.CalledProcessError, ValueError):
+            pass
+        output.unlink(missing_ok=True)
+        print("直接封装未成功，改用兼容转码", flush=True)
+    print("正在转换录像", flush=True)
+    ffmpeg(*inputs, "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2",
+           "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+           "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", output)
+    return "transcode"
+
+
 def distance(first, second):
     changed = sum(abs(left - right) >= 20 for left, right in zip(first, second))
     return changed / len(first)
@@ -243,9 +288,9 @@ def parse_media_time(value):
     return sum(float(part) * 60 ** power for power, part in enumerate(reversed(parts)))
 
 
-def import_srt(path):
+def import_srt(path, video=None, recording_start=0):
     segments = []
-    clock = r"\d{2,}:\d{2}:\d{2}[,.]\d{3}"
+    clock = r"\d{2,}:[0-5]\d:[0-5]\d[,.]\d{3}"
     timing = re.compile(rf"^({clock})\s+-->\s+({clock})(?:\s+.*)?$")
     for block in re.split(r"\n\s*\n", path.read_text(encoding="utf-8-sig").strip()):
         lines = block.splitlines()
@@ -258,6 +303,19 @@ def import_srt(path):
                 break
     if not segments:
         raise ValueError("SRT 没有可用字幕")
+    if video is not None:
+        duration = math.floor(video_duration(video) * 1000) / 1000
+        selected = []
+        for row in segments:
+            start = max(0, round(row["start"] - recording_start, 3))
+            end = min(duration, round(row["end"] - recording_start, 3))
+            if start < end:
+                selected.append(dict(start=start, end=end, text=row["text"]))
+        if not selected:
+            raise ValueError("录像范围内没有可用字幕，请核对课时和录像起点")
+        if omitted := len(segments) - len(selected):
+            print(f"已略过录像范围外的 {omitted} 段字幕。", flush=True)
+        return sorted(selected, key=lambda row: row["start"])
     return segments
 
 
@@ -467,6 +525,7 @@ def main():
     parser.add_argument("video", type=Path)
     parser.add_argument("output", type=Path, help="尚未存在的输出文件夹")
     parser.add_argument("--title")
+    parser.add_argument("--transcode", action="store_true", help="强制重新编码，适用于原始 MP4 播放异常的情况")
     parser.add_argument("--slides-only", action="store_true", help="直接从源录像提取 PDF 和 PPTX")
     text_input = parser.add_mutually_exclusive_group()
     text_input.add_argument("--ocr", nargs="?", const="vision", choices=["vision", "tesseract"])
@@ -479,11 +538,11 @@ def main():
     captions.add_argument("--whisper", metavar="MODEL", help="例如 small 或 base")
     parser.add_argument("--recording-start", help="录像起点在原回放中的时间，默认 0")
     args = parser.parse_args()
-    if args.slides_only and any((args.title, args.ocr, args.slide_text, args.srt, args.whisper,
+    if args.slides_only and any((args.title, args.transcode, args.ocr, args.slide_text, args.srt, args.whisper,
                                  args.transcript_txt, args.recording_start is not None)):
         parser.error("--slides-only 可配合 --crop 和 --threshold，仅导出课件")
-    if args.recording_start is not None and not args.transcript_txt:
-        parser.error("--recording-start 需与 --transcript-txt 配合使用")
+    if args.recording_start is not None and not (args.transcript_txt or args.srt):
+        parser.error("--recording-start 需与 --transcript-txt 或 --srt 配合使用")
     if args.crop and not re.fullmatch(r"[1-9]\d*:[1-9]\d*:\d+:\d+", args.crop):
         parser.error("--crop 应为 WIDTH:HEIGHT:X:Y")
     if not math.isfinite(args.threshold) or not 0 < args.threshold < 1:
@@ -502,14 +561,12 @@ def main():
             video = args.video.resolve()
             if not args.slides_only:
                 source, video = video, project / "录像.mp4"
-                print("正在转换录像", flush=True)
-                ffmpeg("-i", source, "-map", "0:v:0", "-map", "0:a:0?",
-                       "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2",
-                       "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
-                       "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", video)
+                prepare_video(source, video, transcode=args.transcode)
             segments = []
             if args.transcript_txt:
                 segments = import_transcript_txt(args.transcript_txt, video, recording_start)
+            if args.srt:
+                segments = import_srt(args.srt, video, recording_start)
             print("正在提取投影页", flush=True)
             pages = find_pages(video, args.crop, args.threshold)
             export_pages(project, pages, args.crop, video)
@@ -518,8 +575,6 @@ def main():
                 recognize_pages(project, pages, args.ocr)
             if args.slide_text:
                 add_page_text(pages, json.loads(args.slide_text.read_text(encoding="utf-8")))
-            if args.srt:
-                segments = import_srt(args.srt)
             if args.whisper:
                 print("正在识别课堂语音", flush=True)
                 segments = transcribe(video, args.whisper)

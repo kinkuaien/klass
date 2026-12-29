@@ -7,6 +7,7 @@ const { createHash, X509Certificate } = require("node:crypto");
 const { createServer } = require("node:https");
 const { chromium } = require("playwright");
 
+const { fixture } = require("./fixture.cjs");
 const school = "https://course.ynu.edu.cn";
 const replayPath = "/learn/videoreview/klass-preview";
 const extension = join(__dirname, "../extension");
@@ -61,8 +62,8 @@ async function openReplay({ headless = true, viewport = { width: 1440, height: 9
   lesson = lessons[3], profilePrefix = "klass-preview-", extraFixture } = {}) {
   const [html, video, slides] = await Promise.all([
     readFile(join(__dirname, "replay.html"), "utf8"),
-    readFile(join(__dirname, "../中文试听课/录像.mp4")),
-    readFile(join(__dirname, "../中文试听课/课件.pptx")),
+    readFile(join(fixture(), "录像.mp4")),
+    readFile(join(fixture(), "课件.pptx")),
   ]);
   const profile = await mkdtemp(join(tmpdir(), profilePrefix));
   let context;

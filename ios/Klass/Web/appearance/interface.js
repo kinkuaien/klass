@@ -2,13 +2,14 @@ const viewingInterface = (() => {
   const { colors, wallpapers, dockLabels, choices, ranges, defaults } = viewingPreferences;
   // 有短标签的项目直接显示在工具栏上，其余收进「更多」。
   const shortLabels = {
-    lessons: "课程与录像", transcript: "转录", slides: "课件", study: "教辅",
+    lessons: "课程与录像", transcript: "转录", slides: "课件", study: "教辅", batch: "批量下载",
     settings: "外观", theme: "明暗", focus: "专注", layout: "宽屏",
   };
-  const studyTools = new Set(["lessons", "transcript", "slides", "study"]);
+  const studyTools = new Set(["lessons", "transcript", "slides", "study", "batch"]);
   const tips = {
-    lessons: "分路视频、命名保存和多节课批量下载",
-    transcript: "在右栏打开语音文本，下载带时间戳的 TXT",
+    lessons: "查看本节信息和分路录像，按课程名保存",
+    batch: "选择多节课，下载视频或带时间戳的转录",
+    transcript: "打开语音文本，下载带时间戳的 TXT 或 SRT 字幕",
     slides: "下载原课件，或从屏幕录像提取 PPTX",
     study: "用转录和课件生成讲义与练习",
     settings: "主题、壁纸、布局和工具栏",
@@ -22,6 +23,7 @@ const viewingInterface = (() => {
   const themeNames = { auto: "跟随系统", light: "浅色", dark: "深色" };
   const themeIcons = { auto: "auto", light: "sun", dark: "theme" };
   const iconPaths = {
+    batch: "M4 4h9M4 9h6M4 14h3M15 7v10m-4-4 4 4 4-4M8 20h13",
     transcript: "M4 6h3m3 0h10M4 12h3m3 0h10M4 18h3m3 0h6",
     slides: "M3 4h18M5 4v11h14V4M12 15v4m-4 2 4-2 4 2M9 9h6",
     study: "M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5Zm0 15A2.5 2.5 0 0 1 7.5 18H19v3H7.5M9 7.5h6M9 11h4",
@@ -483,7 +485,9 @@ const viewingInterface = (() => {
     }
 
     function syncDock() {
-      const items = current.dockItems.filter(({ id, visible }) => visible && (id !== "refresh" || current.separateRefresh));
+      const detail = lecturePicker.route() === "detail";
+      const items = current.dockItems.filter(({ id, visible }) =>
+        visible && (id !== "refresh" || current.separateRefresh) && (detail || !studyTools.has(id) || id === "lessons"));
       const fingerprint = items.map(({ id }) => id).join(",");
       if (fingerprint !== previousDock) {
         previousDock = fingerprint;
@@ -501,6 +505,7 @@ const viewingInterface = (() => {
             : window.scrollTo({ top: 0, behavior: current.reduceMotion || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }),
           refresh: () => location.reload(),
           layout: () => change({ layout: current.layout === "cinema" ? "original" : "cinema" }),
+          batch: () => openLessons("multi"),
           lessons: () => openLessons(),
         };
         const groups = [];
@@ -514,6 +519,10 @@ const viewingInterface = (() => {
           control.dataset.id = id;
           control.dataset.tip = tips[id];
           const caption = node("span", "dock-label", shortLabels[id] || dockLabels[id]);
+          if (detail && id === "lessons") {
+            caption.textContent = "录像下载";
+            control.setAttribute("aria-label", "课程与录像下载");
+          }
           caption.setAttribute("aria-hidden", "true");
           control.append(caption);
           if (id === "focus" || id === "layout") {

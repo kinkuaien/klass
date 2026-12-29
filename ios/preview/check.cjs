@@ -138,7 +138,10 @@ async function waitVideos(page) {
         ok(await page.locator("#ynlv-interface .dock-area").isHidden(), "打开外观后出现悬浮工具栏");
         await page.evaluate(() => klassMobileBack());
         await page.locator(".klass-catalog-filter-toggle").click();
-        ok(await page.locator("#main .search_panel").isVisible(), "展开筛选后面板没有出现");
+        const toggle = page.locator(".klass-catalog-filter-toggle");
+        ok(await toggle.getAttribute("aria-expanded") === "true" && await page.locator("#main .search_panel").isVisible(), "展开筛选后面板没有出现");
+        await toggle.click();
+        ok(await toggle.getAttribute("aria-expanded") === "false" && await page.locator("#main .search_panel").isHidden(), "收起筛选后面板仍可见");
         await page.getByPlaceholder("搜索课程").fill("线性");
         await page.getByPlaceholder("搜索课程").press("Enter");
         await page.waitForURL(/keyword=/);
@@ -393,6 +396,13 @@ async function waitVideos(page) {
     await page.waitForTimeout(1200);
     const transcript = native.files.find(file => /转录\.txt$/.test(file.name));
     ok(transcript && /\[00:01\] 先检查数组是否有序。/.test(transcript.text), "单节转录 TXT 没有时间戳");
+    await dialog(page).getByRole("button", { name: "下载本节字幕 SRT" }).click();
+    await page.waitForTimeout(300);
+    ok(native.log.includes("files") && !Object.keys(native.storage.session).some(key => /^klass(?:Save|Text):/.test(key)),
+      "转录未直接送达原生下载或出现重复的会话副本");
+    const subtitle = native.files.find(file => /转录\.srt$/.test(file.name));
+    ok(subtitle && subtitle.text.includes("00:00:01,000 -->") &&
+      subtitle.name === transcript.name.replace(/\.txt$/, ".srt"), "字幕缺少时间轴或与转录文件名不匹配");
     await dialog(page).getByRole("button", { name: "教辅" }).first().click();
     const [studyTool] = await Promise.all([
       page.context().waitForEvent("page"),

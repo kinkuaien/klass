@@ -101,6 +101,16 @@ async function checkLayout(width, height, colorScheme) {
     assert.ok(contrast.length >= 2 && contrast.every(value => value >= 4.5),
       `${width}px ${colorScheme || "light"}：时间戳对比度 ${contrast.map(value => value.toFixed(2)).join(", ")}`);
     if (width < 1000) assert.ok(layout.scrollable, `${width}px：窄窗口应可纵向滚动`);
+    if (width <= 510) {
+      await page.locator("klass-dock").getByRole("button", { name: "课程与录像" }).click();
+      const tabs = page.locator(".klass-jump");
+      await tabs.waitFor();
+      assert.equal(await tabs.locator("button:visible").count(), 6);
+      assert.ok(await tabs.evaluate(nav => nav.scrollWidth <= nav.clientWidth + 1), "所有分区都应完整可见");
+      await tabs.getByRole("button", { name: "多节批量" }).click();
+      const batch = page.locator("#klass-multi");
+      assert.ok(await batch.evaluate(card => card.scrollWidth <= card.clientWidth + 1), "批量面板有横向溢出");
+    }
     return { width, contrast: Math.min(...contrast).toFixed(2) };
   } finally {
     await session.close();
@@ -128,7 +138,7 @@ async function run() {
       await dock.getByRole("button", { name }).first().waitFor();
     }
     assert.equal(await dock.getByRole("button", { name: "语音转录" }).getAttribute("data-tip"),
-      "在右栏打开语音文本，下载带时间戳的 TXT");
+      "打开语音文本，下载带时间戳的 TXT 或 SRT 字幕");
     await dock.getByRole("button", { name: "课程与录像" }).focus();
     await page.keyboard.press("ArrowRight");
     assert.equal(await page.evaluate(() => document.querySelector("klass-dock").shadowRoot.activeElement?.dataset.id), "transcript");
@@ -173,7 +183,15 @@ async function run() {
       page.waitForEvent("download"),
       tools.getByRole("button", { name: "下载本节转录 TXT" }).click(),
     ]);
-    assert.match(single.suggestedFilename(), /转录\.txt$/);
+    assert.equal(single.suggestedFilename(), "11 月 27 日 第 3 节 数据结构_转录.txt");
+    const [srt] = await Promise.all([
+      page.waitForEvent("download"),
+      tools.getByRole("button", { name: "下载本节字幕 SRT" }).click(),
+    ]);
+    assert.equal(srt.suggestedFilename(), "11 月 27 日 第 3 节 数据结构_转录.srt");
+    const body = await readFile(await srt.path(), "utf8");
+    assert.match(body, /00:00:01,000 --> 00:00:06,000/);
+    assert.equal(body.split(" --> ").length, 9);
     await tools.getByRole("button", { name: "关闭课程与录像" }).click();
 
     // 语音文本里的下载按钮（原有检查）
@@ -184,6 +202,11 @@ async function run() {
     assert.match(download.suggestedFilename(), /转录\.txt$/);
     const text = await readFile(await download.path(), "utf8");
     assert.match(text, /先检查数组是否有序/);
+    const [sideSrt] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "下载字幕 SRT", exact: true }).click(),
+    ]);
+    assert.equal(await readFile(await sideSrt.path(), "utf8"), body);
     assert.match(text, /\[00:01\] 先检查数组是否有序。/);
 
     await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(page.url()).origin });
@@ -199,6 +222,10 @@ async function run() {
     // 批量：两节课读入队列，默认只勾选屏幕画面
     await dock.getByRole("button", { name: "批量下载" }).click();
     const filter = tools.getByRole("searchbox");
+    const week = tools.getByRole("combobox", { name: "按周筛选课时" });
+    await week.selectOption("第12周");
+    assert.equal(await tools.locator(".lesson-row").count(), 2);
+    await week.selectOption("");
     await filter.fill("第13周 周五");
     assert.equal(await tools.locator(".lesson-row").count(), 2);
     await tools.getByRole("button", { name: "选择筛选结果" }).click();
@@ -209,6 +236,13 @@ async function run() {
     await tools.getByRole("button", { name: "读取所选课时（1）" }).click();
     await tools.getByText(/已从 1 节课读取 2 个视频/).waitFor({ timeout: 60000 });
     await tools.getByLabel("选择 周五 第3节 11月27日").check();
+    const jump = tools.getByRole("button", { name: "查看队列（4）" });
+    await jump.click();
+    const queueTitle = tools.getByRole("heading", { name: /挑选画面并保存/ });
+    assert.ok(await queueTitle.evaluate(h => h.matches(":focus")));
+    await tools.getByRole("button", { name: "返回选课" }).click();
+    assert.ok(await tools.getByRole("heading", { name: /勾选课时/ }).evaluate(h => h.matches(":focus")));
+    await jump.click();
     const screen = tools.getByLabel(/下载 11 月 27 日 第 3 节 数据结构 屏幕画面/);
     const teacher = tools.getByLabel(/下载 11 月 27 日 第 3 节 数据结构 教师画面/);
     assert.equal(await screen.isChecked(), true);
@@ -255,6 +289,9 @@ async function run() {
     await textPage.locator("#save").click();
     await textPage.getByText("2 / 3 已保存", { exact: true }).waitFor();
     await textPage.locator("#save:enabled").waitFor();
+    await textPage.locator("#pending").click();
+    assert.equal(await textPage.locator(".file:visible").count(), 1);
+    assert.equal(await textPage.locator(".file:visible .file-state").textContent(), "失败");
     await textPage.reload();
     await textPage.getByText("2 / 3 已保存", { exact: true }).waitFor();
     await textPage.evaluate(() => { window.showDirectoryPicker = () => navigator.storage.getDirectory(); });
@@ -269,6 +306,38 @@ async function run() {
     assert.equal(saved.length, 3);
     assert.ok(saved.every(text => text.includes("[00:01]")));
     await textPage.close();
+    await tools.getByLabel("批量转录格式").selectOption("both");
+    opened.length = 0;
+    context.on("page", trackPage);
+    const pairPage = await newExtensionPage(context,
+      () => tools.getByRole("button", { name: "批量下载 TXT + SRT（3）" }).click(), /named-downloads\.html#klassText:/);
+    await pairPage.getByText("11 月 25 日 第 1 节 数据结构_转录.srt").waitFor();
+    context.off("page", trackPage);
+    assert.equal(opened.length, 1, "已读取的课时不应因切换格式而重复打开");
+    assert.equal(await pairPage.locator(".file").count(), 6);
+    await pairPage.evaluate(async () => {
+      // 同名但已手改的笔记必须保留。其他两份 TXT 按内容跳过。
+      const root = await navigator.storage.getDirectory();
+      const original = await root.getFileHandle("11 月 25 日 第 1 节 数据结构_转录.txt");
+      const write = await original.createWritable();
+      await write.write("个人笔记");
+      await write.close();
+      window.showDirectoryPicker = async () => root;
+    });
+    await pairPage.locator("#save").click();
+    await pairPage.getByText("6 / 6 已保存", { exact: true }).waitFor();
+    assert.equal(await pairPage.getByText("已存在", { exact: true }).count(), 2);
+    const actual = await pairPage.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const files = {};
+      for await (const entry of root.values()) files[entry.name] = await (await entry.getFile()).text();
+      return files;
+    });
+    assert.equal(Object.keys(actual).length, 7);
+    assert.equal(actual["11 月 25 日 第 1 节 数据结构_转录.txt"], "个人笔记");
+    assert.match(actual["11 月 25 日 第 1 节 数据结构_转录 (1).txt"], /先检查数组是否有序/);
+    assert.equal(Object.entries(actual).filter(([k, v]) => k.endsWith(".srt") && v.includes(" --> ")).length, 3);
+    await pairPage.close();
     await tools.getByRole("button", { name: "关闭课程与录像" }).click();
 
     // 队列按课程隔离：另一门课（id=2）看不到也清不掉 id=1 的队列

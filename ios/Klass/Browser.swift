@@ -46,6 +46,9 @@ import WebKit
     private var scans: [String: WKWebView] = [:]
     private var exports: [String: (URL, String)] = [:]
     private var temporaryVideos: [String: URL] = [:]
+    private var frameReaders: [String: AVAssetImageGenerator] = [:]
+    private var slideLoaders: [String: URLSession] = [:]
+    private var modelSessions: [String: URLSession] = [:]
     private var storage: [String: Any] = [:]
     private let entry: URL
     private var pendingAccountAction: Bool?
@@ -452,9 +455,11 @@ import WebKit
             try await Task.sleep(for: .seconds(3))
             let result = try await web.callAsyncJavaScript("""
                 const dock = document.querySelector("klass-dock")?.shadowRoot;
-                const button = [...(dock?.querySelectorAll("button") || [])].find(button => button.textContent.includes("课程与录像"));
+                const button = dock?.querySelector('button[data-id="lessons"]');
                 button?.click();
                 const panel = document.querySelector("#ynlv-interface")?.shadowRoot?.querySelector("dialog[open]");
+                const batch = !!panel?.querySelector('[aria-label="批量下载多节课"]');
+                const subtitle = !!panel?.textContent.includes("下载本节字幕 SRT");
                 const settings = await chrome.storage.local.get("viewing.theme");
                 await klassExport({href: URL.createObjectURL(new Blob(["课堂转录"], {type:"text/plain"})), download:"模拟课堂_转录.txt"});
                 klassMobileBack();
@@ -470,7 +475,7 @@ import WebKit
                 const fitted = full ? getComputedStyle(full).objectFit : "";
                 const backed = full ? klassMobileBack() && !document.querySelector(".klass-full") : false;
                 await klassNative("study", { title: "模拟课", transcript: "[00:01] 二分查找", id: "preview" });
-                return { dock: !!dock, panel: !!panel, width: innerWidth, height: innerHeight,
+                return { dock: !!dock, panel: !!panel, batch, subtitle, width: innerWidth, height: innerHeight,
                   fullscreenWidth, fullscreenHeight, fitted, backed, videos: videos.filter(video => video.videoWidth).length };
                 """, arguments: [:], in: nil, contentWorld: world)
             report["web"] = result
@@ -757,11 +762,8 @@ import WebKit
             }
             if url.lastPathComponent == "slides-panel.html" {
                 openTool("slides-panel.html", fragment: ticket)
-            } else if url.lastPathComponent == "named-downloads.html",
-                      let files = storage[ticket] as? [[String: Any]] {
-                try await enqueue(files)
-                storage.removeValue(forKey: ticket)
-                announceQueued(files.count)
+            } else {
+                throw KlassError("无法识别此工具。")
             }
         case "study":
             let payload: [String: Any] = ["type": "klass-study-materials", "title": data["title"] ?? "",
@@ -770,11 +772,16 @@ import WebKit
         case "files":
             let files = data["files"] as? [[String: Any]] ?? []
             try await enqueue(files)
-            announceQueued(files.count)
         case "model" where local:
             return try await model(data)
+        case "cancelModel" where local:
+            if let id = data["id"] as? String { modelSessions[id]?.invalidateAndCancel() }
         case "slideVideo" where local:
             return try await slideVideo(data)
+        case "cancelSlideVideo" where local:
+            if let id = data["id"] as? String { slideLoaders[id]?.invalidateAndCancel() }
+        case "releaseSlideVideo" where local:
+            if let id = data["id"] as? String { releaseSlideVideo(id) }
         case "slideFrame" where local:
             return try await slideFrame(data)
         case "exportStart":
@@ -795,8 +802,8 @@ import WebKit
             if let id = data["id"] as? String, let (file, name) = exports.removeValue(forKey: id) {
                 defer { try? FileManager.default.removeItem(at: file) }
                 if action == "exportFinish" {
-                    try transfers.saveFile(file, name: name)
-                    announce("已保存「\(name)」", downloads: true)
+                    let added = try transfers.saveFile(file, name: name)
+                    announce(added ? "已保存「\(name)」" : "已有相同内容，已跳过", downloads: true)
                 }
             }
         default: throw KlassError("此页面无法执行该操作。")
@@ -842,7 +849,10 @@ import WebKit
 
     private func enqueue(_ files: [[String: Any]]) async throws {
         let cookies = await websiteData.httpCookieStore.allCookies()
-        try transfers.enqueue(files, cookies: cookies, referer: web.url ?? Self.home)
+        let count = try transfers.enqueue(files, cookies: cookies, referer: web.url ?? Self.home)
+        if count == files.count { announceQueued(count) }
+        else if count == 0 { announce("文件已存在或已在下载中", downloads: true) }
+        else { announce("已加入 \(count) 项，跳过 \(files.count - count) 个重复项", downloads: true) }
     }
 
     private func announceQueued(_ count: Int) {
@@ -871,8 +881,11 @@ import WebKit
         tool?.configuration.userContentController.removeScriptMessageHandler(forName: "klass", contentWorld: .page)
         tool = nil
         toolName = nil
-        for url in temporaryVideos.values { try? FileManager.default.removeItem(at: url) }
-        temporaryVideos.removeAll()
+        for id in Array(temporaryVideos.keys) { releaseSlideVideo(id) }
+        for session in slideLoaders.values { session.invalidateAndCancel() }
+        slideLoaders.removeAll()
+        for session in modelSessions.values { session.invalidateAndCancel() }
+        modelSessions.removeAll()
     }
 
     private func model(_ data: [String: Any]) async throws -> [String: Any] {
@@ -885,18 +898,37 @@ import WebKit
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpShouldSetCookies = false
         let session = URLSession(configuration: configuration, delegate: NoRedirect(), delegateQueue: nil)
-        defer { session.finishTasksAndInvalidate() }
+        guard let id = data["id"] as? String, UUID(uuidString: id) != nil, modelSessions[id] == nil else {
+            session.invalidateAndCancel()
+            throw KlassError("教辅任务编号无效。")
+        }
+        modelSessions[id] = session
+        defer {
+            modelSessions.removeValue(forKey: id)
+            session.finishTasksAndInvalidate()
+        }
         let (bytes, response) = try await session.data(for: request)
         return ["status": (response as? HTTPURLResponse)?.statusCode ?? 500, "body": String(decoding: bytes, as: UTF8.self)]
     }
 
     private func slideVideo(_ data: [String: Any]) async throws -> [String: Any] {
         let source = try httpsURL(data["url"])
-        let currentTool = tool
+        guard let currentTool = tool, let requestID = data["id"] as? String,
+              UUID(uuidString: requestID) != nil, slideLoaders[requestID] == nil else {
+            throw KlassError("课件任务已关闭，请重新打开提取工具。")
+        }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpShouldSetCookies = false
+        let session = URLSession(configuration: configuration, delegate: NoRedirect(), delegateQueue: nil)
+        slideLoaders[requestID] = session
+        defer {
+            slideLoaders.removeValue(forKey: requestID)
+            session.finishTasksAndInvalidate()
+        }
         let cookies = await websiteData.httpCookieStore.allCookies()
-        let (file, response) = try await URLSession.shared.download(for: mediaRequest(source, cookies: cookies, referer: web.url ?? Self.home))
+        let (file, response) = try await session.download(for: mediaRequest(source, cookies: cookies, referer: web.url ?? Self.home))
         defer { try? FileManager.default.removeItem(at: file) }
-        try verifyDownload(response)
+        try verifyDownload(response, file: file)
         let target = try temporaryFile()
         let asset = AVURLAsset(url: file)
         let duration = try await asset.load(.duration).seconds
@@ -911,16 +943,28 @@ import WebKit
         return ["id": id, "duration": duration, "width": abs(size.width), "height": abs(size.height)]
     }
 
+    private func releaseSlideVideo(_ id: String) {
+        frameReaders.removeValue(forKey: id)?.cancelAllCGImageGeneration()
+        if let url = temporaryVideos.removeValue(forKey: id) { try? FileManager.default.removeItem(at: url) }
+    }
+
     private func slideFrame(_ data: [String: Any]) async throws -> String {
         guard let id = data["id"] as? String, let file = temporaryVideos[id],
               let seconds = data["time"] as? Double, seconds.isFinite, seconds >= 0 else {
             throw KlassError("投影片时间无效。")
         }
-        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: file))
-        generator.appliesPreferredTrackTransform = true
-        generator.maximumSize = CGSize(width: 1280, height: 1280)
-        generator.requestedTimeToleranceBefore = CMTime(seconds: 0.25, preferredTimescale: 600)
-        generator.requestedTimeToleranceAfter = generator.requestedTimeToleranceBefore
+        // 数百次取帧共用同一个解码器。切换录像或关闭工具时释放。
+        let generator: AVAssetImageGenerator
+        if let reader = frameReaders[id] {
+            generator = reader
+        } else {
+            generator = AVAssetImageGenerator(asset: AVURLAsset(url: file))
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: 1280, height: 1280)
+            generator.requestedTimeToleranceBefore = CMTime(seconds: 0.25, preferredTimescale: 600)
+            generator.requestedTimeToleranceAfter = generator.requestedTimeToleranceBefore
+            frameReaders[id] = generator
+        }
         let result = try await generator.image(at: CMTime(seconds: seconds, preferredTimescale: 600))
         guard let bytes = UIImage(cgImage: result.image).jpegData(compressionQuality: 0.85) else {
             throw KlassError("无法导出投影片画面。")

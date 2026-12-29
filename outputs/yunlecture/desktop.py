@@ -13,7 +13,7 @@ from tkinter import filedialog, font, messagebox, ttk
 from tkinter.scrolledtext import ScrolledText
 from zipfile import BadZipFile
 
-from desktop_media import CropPreview, RecentRecordings, recording_title
+from desktop_media import CropPreview, RecentRecordings, matching_transcript, recording_title
 from study_api import API_KEY_ENV, chat_endpoint
 
 ROOT = Path(__file__).resolve().parent
@@ -50,20 +50,20 @@ def job_commands(values):
     elif not values["folder"] or not (folder / "lesson.json").is_file() or not lesson.is_file():
         raise ValueError("请选择包含 lesson.json 和 复习.html 的课时文件夹。")
 
-    if values["caption_mode"] == CAPTION_MODES[1]:
-        commands.append(("导入字幕", ["study.py", str(folder), "--srt", required_file("caption", "字幕")]))
+    if values["caption_mode"] in (CAPTION_MODES[1], CAPTION_MODES[3]):
+        txt = values["caption_mode"] == CAPTION_MODES[3]
+        label = "转录 TXT" if txt else "字幕 SRT"
+        caption_args = ["--transcript-txt" if txt else "--srt", required_file("caption", label)]
+        if start := values.get("recording_start"):
+            caption_args += ["--recording-start", start]
+        if mode == "new":
+            commands[0][1].extend(caption_args)
+        else:
+            commands.append(("导入" + label, ["study.py", str(folder), *caption_args]))
     elif values["caption_mode"] == CAPTION_MODES[2]:
         if not values["caption"]:
             raise ValueError("请输入 Whisper 模型名，例如 small。")
         commands.append(("识别课堂语音", ["study.py", str(folder), "--whisper", values["caption"]]))
-    elif values["caption_mode"] == CAPTION_MODES[3]:
-        caption_args = ["--transcript-txt", required_file("caption", "转录 TXT")]
-        if start := values.get("recording_start"):
-            caption_args += ["--recording-start", start]
-        if values["mode"] == "new":
-            commands[0][1].extend(caption_args)
-        else:
-            commands.append(("导入转录 TXT", ["study.py", str(folder), *caption_args]))
 
     if values["slide_mode"] in SLIDE_MODES[1:3]:
         engine = "vision" if values["slide_mode"] == SLIDE_MODES[1] else "tesseract"
@@ -247,6 +247,8 @@ class Desktop:
         options.grid(row=3, sticky="ew", pady=(0, 10))
         options.columnconfigure(1, weight=1)
         self.select_row(options, 0, "课堂转录", "caption_mode", CAPTION_MODES, self.update_caption)
+        self.match_button = ttk.Button(options, text="匹配同课转录", command=self.match_caption)
+        self.match_button.grid(row=0, column=2, sticky="e", padx=(6, 0))
         self.caption_options = ttk.Frame(options)
         self.caption_options.grid(row=1, column=0, columnspan=3, sticky="ew")
         self.caption_options.columnconfigure(1, weight=1)
@@ -383,6 +385,7 @@ class Desktop:
         mode = self.values["mode"].get()
         self.show((*self.source_field, self.crop_options), mode != "existing")
         self.show(self.title_field, mode == "new")
+        self.show((self.match_button,), mode == "new")
         self.show((self.materials,), mode != "slides")
         self.folder_field[0].configure(text="已有课时" if mode == "existing" else "输出文件夹")
         labels = {"new": "开始制作", "slides": "开始提取课件", "existing": "补做资料"}
@@ -397,7 +400,7 @@ class Desktop:
         caption = self.values["caption_mode"].get()
         self.show((self.caption_options,), caption != CAPTION_MODES[0])
         self.show(self.caption_field[2:], caption in (CAPTION_MODES[1], CAPTION_MODES[3]))
-        self.show((self.caption_offset,), caption == CAPTION_MODES[3])
+        self.show((self.caption_offset,), caption in (CAPTION_MODES[1], CAPTION_MODES[3]))
         self.caption_field[0].configure(text={
             CAPTION_MODES[2]: "Whisper 模型", CAPTION_MODES[3]: "转录文件",
         }.get(caption, "字幕文件"))
@@ -475,6 +478,19 @@ class Desktop:
                 self.values["recording_start"].set("")
             self.values["folder"].set(str(folder))
             self.set_lesson(folder / "复习.html")
+
+    def match_caption(self):
+        video = Path(self.values["source"].get().strip()).expanduser()
+        if not video.is_file():
+            messagebox.showinfo("匹配同课转录", "请先选择录像文件。", parent=self.root)
+            return
+        path = matching_transcript(video)
+        if path is None:
+            messagebox.showinfo("匹配同课转录", "未找到同课文件。请把 klass 导出的转录与录像放在同一文件夹，或手动选择。", parent=self.root)
+            return
+        self.values["caption_mode"].set(CAPTION_MODES[3 if path.suffix == ".txt" else 1])
+        self.update_caption()
+        self.values["caption"].set(str(path))
 
     def choose_caption(self):
         if self.values["caption_mode"].get() == CAPTION_MODES[3]:

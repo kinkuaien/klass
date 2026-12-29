@@ -21,7 +21,7 @@ def add(identity, kind, **fields):
     objects[key] = dict(isa=kind, **fields)
     return key
 
-sources = ["KlassApp.swift", "Interface.swift", "Browser.swift", "Transfers.swift"]
+sources = ["KlassApp.swift", "Interface.swift", "Browser.swift", "Transfers.swift", "LessonFiles.swift"]
 resources = ["Web", "bridge.js", "mobile.js", "mobile.css", "Assets.xcassets"]
 files = {name: add(name, "PBXFileReference", path=name, sourceTree="<group>") for name in sources + resources + ["Info.plist"]}
 objects[files["Web"]]["lastKnownFileType"] = "folder"

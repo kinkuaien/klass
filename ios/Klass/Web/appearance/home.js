@@ -107,6 +107,15 @@
         discover.textContent = "首页";
         links.append(courses, discover);
         sites.append(trigger, links);
+        sites.addEventListener("keydown", event => {
+          if (event.key !== "Escape" || !sites.open) return;
+          event.preventDefault();
+          sites.open = false;
+          trigger.focus();
+        });
+        sites.addEventListener("focusout", event => {
+          if (!sites.contains(event.relatedTarget)) sites.open = false;
+        });
         const tools = document.createElement("button");
         tools.type = "button";
         tools.textContent = "工具";
@@ -151,7 +160,9 @@
       button.textContent = "筛选";
       button.addEventListener("click", () => {
         filtersOpen = !filtersOpen;
-        schedule();
+        // 触摸和键盘操作即时更新，下一次页面重绘仍沿用此状态。
+        root.dataset.klassFiltersOpen = String(filtersOpen);
+        button.setAttribute("aria-expanded", String(filtersOpen));
       });
       const summary = document.createElement("span");
       summary.className = "klass-catalog-semester";
@@ -170,7 +181,8 @@
       choice.hidden = !original;
       choice.setAttribute("aria-pressed", String(Boolean(original?.classList.contains("active"))));
     }
-    const semester = panels[0].querySelectorAll(".search_row")[1]?.querySelector(".value.active")?.textContent.trim() || "";
+    const semester = panels[0].querySelectorAll(".search_row")[1]?.querySelector(".value.active")?.textContent.trim()
+      || panels[0].querySelector('select[aria-label="所属学期"] option:checked')?.textContent.trim() || "";
     const summary = filterBar.lastElementChild;
     if (summary.textContent !== semester) summary.textContent = semester;
   }

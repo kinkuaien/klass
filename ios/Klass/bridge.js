@@ -80,10 +80,19 @@ async function klassMedia(message) {
 }
 
 async function klassModelFetch(endpoint, options) {
-  const result = await klassNative("model", {
-    url: String(endpoint), body: options.body, authorization: options.headers.Authorization || "",
-  });
-  return new Response(result.body, { status: result.status });
+  const id = crypto.randomUUID();
+  const cancel = () => klassNative("cancelModel", { id }).catch(() => {});
+  options.signal.throwIfAborted();
+  options.signal.addEventListener("abort", cancel, { once: true });
+  try {
+    const result = await klassNative("model", {
+      id, url: String(endpoint), body: options.body, authorization: options.headers.Authorization || "",
+    });
+    return new Response(result.body, { status: result.status });
+  } finally {
+    options.signal.removeEventListener("abort", cancel);
+    options.signal.throwIfAborted();
+  }
 }
 
 async function klassExport(anchor) {

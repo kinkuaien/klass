@@ -11,17 +11,17 @@ klass 把找课、看回放和整理复习资料放在同一个课程页面。�
 
 | 使用场景 | 选择哪个版本 | 主要功能 |
 | --- | --- | --- |
-| 在电脑上看课、集中下载 | [Chrome 扩展](outputs/yunlecture/extension) | 课程筛选、大封面列表、深浅主题、专注与宽屏播放、批量下载 |
-| 把已有录像整理成离线资料 | [桌面工具](outputs/yunlecture) | 转录校对、课件提取、文字识别、离线复习页、课时 ZIP 导入导出 |
-| 在 iPhone 或 iPad 上学习 | [iOS 工程](ios) | 课程浏览、手势返回、下载管理、文件分享和离线回看，需自行构建签名 |
+| 在电脑上看课、集中下载 | [Chrome 扩展 0.17.0（ZIP）](https://github.com/kinkuaien/klass/releases/download/v0.17.0/klass-0.17.0.zip) | 课程筛选、大封面列表、深浅主题、专注与宽屏播放、批量下载、暂停和继续保存 |
+| 把已有录像整理成离线资料 | [桌面工具 0.35.0（ZIP）](https://github.com/kinkuaien/klass/releases/download/v0.35.0/klass-0.35.0.zip) | 转录校对、课件提取、文字识别、离线复习页、课时 ZIP 导入导出，内含 Chrome 扩展 |
+| 在 iPhone 或 iPad 上学习 | [iOS 0.2.0 工程](ios) | 课程浏览、手势返回、下载管理、文件分享和离线回看。暂无可直接安装的签名包，需自行构建签名 |
 
-本次版本为 **Chrome 0.17.0**、**桌面工具 0.35.0** 和 **iOS 0.2.0**。[更新日志](CHANGELOG.md)列出了各端的改动。
+各端改动见[更新日志](CHANGELOG.md)。
 
 ## 安装 Chrome 扩展
 
-1. [下载源码 ZIP](https://github.com/kinkuaien/klass/archive/refs/heads/main.zip)，解压到准备长期保留的位置。也可以用 Git 克隆本仓库。
+1. [下载 Chrome 扩展 0.17.0](https://github.com/kinkuaien/klass/releases/download/v0.17.0/klass-0.17.0.zip)，解压到准备长期保留的位置。
 2. 在 Chrome 116 或更高版本的地址栏输入 `chrome://extensions/`，打开右上角「开发者模式」。
-3. 点击「加载已解压的扩展程序」，选择 **`outputs/yunlecture/extension`**。如果使用独立扩展包，直接选择解压出的 `klass 0.17.0` 文件夹。所选目录内应直接包含 `manifest.json`。
+3. 点击「加载已解压的扩展程序」，选择解压出的 **`klass 0.17.0`** 文件夹。使用桌面包时选包内的 `extension`，使用源码时选 `outputs/yunlecture/extension`。所选目录内应直接包含 `manifest.json`。
 4. 登录[云大学堂](https://course.ynu.edu.cn/learn/)，打开一节已有回放的课。播放器下方出现「录像下载」「转录」「课件」「教辅」「批量下载」即表示工具栏已加载。
 
 更新时将新版文件放回原目录，在扩展管理页点击 klass 的重新加载按钮，再刷新课程页。安装后请保留扩展目录。
@@ -56,10 +56,9 @@ klass 把找课、看回放和整理复习资料放在同一个课程页面。�
 
 ## 桌面端与移动端
 
-**桌面端**需要 Python 3.11 和 FFmpeg，图形窗口还需要 Tk。在仓库根目录执行以下命令。
+**桌面端**需要 Python 3.11 和 FFmpeg，图形窗口还需要 Tk。解压[桌面工具 0.35.0](https://github.com/kinkuaien/klass/releases/download/v0.35.0/klass-0.35.0.zip)，在 `klass 0.35.0` 文件夹中打开终端。使用源码时，在仓库的 `outputs/yunlecture` 目录执行相同命令。
 
 ```sh
-cd outputs/yunlecture
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python desktop.py

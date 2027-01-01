@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "klass",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "minimum_chrome_version": "116",
   "description": "美化云大学堂课程首页和回放，下载录像、课件与转录",
   "permissions": [

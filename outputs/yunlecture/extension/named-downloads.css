@@ -12,7 +12,8 @@
 .file[data-state="saving"] .file-state { color: #fff; background: var(--accent-strong); }
 .file[data-state="done"] .file-state { color: var(--ok-fg); background: var(--ok-bg); }
 .file[data-state="failed"] .file-state { color: var(--error-fg); background: var(--error-bg); }
-.file[data-state="stopped"] .file-state { color: var(--warn-fg); background: var(--warn-bg); }
+.file:is([data-state="paused"], [data-state="stopped"]) .file-state { color: var(--warn-fg); background: var(--warn-bg); }
+.file[data-state="paused"] progress::-webkit-progress-value { background: var(--warn-fg); }
 .file[data-state="done"] { border-color: color-mix(in oklab, var(--ok-fg) 30%, transparent); }
 #files.pending .file[data-state="done"] { display: none; }
 #pending[aria-pressed="true"] { color: var(--accent-strong); border-color: currentColor; }

@@ -105,9 +105,16 @@ def main():
             targets = destinations(directory, chrome, "zip")
             jobs.append((make_zip(project / "extension", chrome, stage / "extension.zip"), targets))
         if args.only != "chrome":
+            from pptx import Presentation
+
             targets = destinations(directory, desktop, "zip")
             sample = project / "演示课时"
             subprocess.run([sys.executable, "-I", "-B", str(project / "preview/fixture.py"), str(sample)], check=True)
+            # 发行样例不沿用 python-pptx 空白模板中的个人署名。
+            slides = sample / "课件.pptx"
+            deck = Presentation(slides)
+            deck.core_properties.last_modified_by = ""
+            deck.save(slides)
             lesson = json.loads((sample / "lesson.json").read_text(encoding="utf-8"))
             if len(lesson["pages"]) != 3 or len(lesson["segments"]) != 8:
                 raise ValueError("模拟课时内容不完整")

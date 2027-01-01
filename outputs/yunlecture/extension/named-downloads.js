@@ -14,7 +14,7 @@ function setStatus(text, tone = "info") {
   field("status").dataset.tone = tone;
 }
 
-const stateNames = { waiting: "等待保存", saving: "保存中", done: "已保存", failed: "失败", stopped: "已停止" };
+const stateNames = { waiting: "等待保存", saving: "保存中", paused: "已暂停", done: "已保存", failed: "失败", stopped: "已停止" };
 
 // 每个文件一行：文件名、状态标签、进度或错误说明。
 function mark(file, state, detail = "") {
@@ -23,13 +23,57 @@ function mark(file, state, detail = "") {
   file.again.disabled = Boolean(active);
   file.stateLabel.textContent = stateNames[state];
   file.detail.textContent = detail;
-  file.progress.hidden = state !== "saving";
-  if (state === "saving" && !detail.startsWith("已接收")) file.progress.removeAttribute("value");
-  if (state === "saving" && detail.startsWith("已接收")) return;
+  file.progress.hidden = state !== "saving" && state !== "paused";
   const done = complete;
   field("overall").max = files.length;
   field("overall").value = done;
   field("summary").textContent = `${done} / ${files.length} 已保存`;
+}
+
+// 每次保存（包括单项重试）独立等待。停止时也唤醒等待者，让写入和锁正常退出。
+class SaveRun {
+  controller = new AbortController();
+  signal = this.controller.signal;
+  pausedTime = 0;
+
+  get now() {
+    return (this.paused ? this.pausedAt : performance.now()) - this.pausedTime;
+  }
+
+  async ready() {
+    while (this.paused) await this.paused;
+    this.signal.throwIfAborted();
+  }
+
+  resume() {
+    if (!this.paused) return;
+    this.pausedTime += performance.now() - this.pausedAt;
+    this.paused = null;
+    this.wake();
+  }
+
+  toggle() {
+    if (this.signal.aborted) return;
+    if (this.paused) this.resume();
+    else {
+      this.pausedAt = performance.now();
+      this.paused = new Promise(resolve => { this.wake = resolve; });
+    }
+    this.onChange?.();
+    if (this.file && !this.file.done) mark(this.file, this.paused ? "paused" : "saving", this.file.detail.textContent);
+    this.showStatus();
+  }
+
+  showStatus() {
+    field("pause").textContent = this.paused ? "继续保存" : "暂停保存";
+    if (this.paused) setStatus("已暂停，请保持此页打开。停止或刷新后，当前文件需从头保存。", "warn");
+    else setStatus("正在保存，请保持此标签页打开。");
+  }
+
+  stop() {
+    this.controller.abort();
+    this.resume();
+  }
 }
 
 async function readBatch() {
@@ -114,108 +158,172 @@ async function availableName(directory, { name, text }, signal) {
   }
 }
 
-// 只在尚未接收正文时自动重试一次，避免重新下载已经传输的大文件。
-async function videoResponse(file, signal) {
+// 不同任务只在选名和创建文件时互斥。暂停的大文件不会占住其他保存页。
+async function reserveFile(directory, file, run, signal) {
+  for (;;) {
+    await run.ready();
+    const target = await navigator.locks.request("klass-save-video", { signal }, async () => {
+      if (run.paused) return;
+      const result = await availableName(directory, file, signal);
+      signal.throwIfAborted();
+      if (run.paused) return;
+      const handle = result.same ? null : await directory.getFileHandle(result.name, { create: true });
+      return { result, handle };
+    });
+    if (target) return target;
+  }
+}
+
+// 只重试当前请求，续传请求仍从已写入的位置开始。
+async function videoResponse(file, run, signal, headers) {
   for (let attempt = 0; ; attempt++) {
+    await run.ready();
     signal.throwIfAborted();
     try {
-      const response = await fetch(file.url, { signal, credentials: "omit", redirect: "error" });
+      const response = await fetch(file.url, { signal, headers, credentials: "omit", redirect: "error" });
       if (attempt || ![408, 500, 502, 503, 504].includes(response.status)) return response;
       await response.body?.cancel();
     } catch {
       signal.throwIfAborted();
       if (attempt) throw new Error("无法连接录像来源，请检查网络或重新读取本课时。");
     }
-    mark(file, "saving", "暂时无法连接，正在重试…");
+    if (!run.paused && !headers) file.detail.textContent = "暂时无法连接，正在重试…";
     await new Promise(resolve => setTimeout(resolve, 750));
   }
 }
 
-async function saveFile(directory, file, signal) {
-  const result = await availableName(directory, file, signal);
-  signal.throwIfAborted();
-  if (result.same) return result;
-  if (transcriptions) return writeFile(directory, file, result, signal);
-
-  // 只限制无进展的时间。大文件若一直有数据到达，下载时长没有上限。
-  const idle = new AbortController();
-  let timer;
-  const touch = () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => idle.abort(new Error("录像传输 2 分钟无进展，已跳过，可稍后重试。")), 120_000);
-  };
-  touch();
-  try {
-    return await writeFile(directory, file, result, AbortSignal.any([signal, idle.signal]), touch);
-  } catch (error) {
-    if (idle.signal.aborted) throw idle.signal.reason;
-    throw error;
-  } finally {
-    clearTimeout(timer);
+function checkResponse(response, offset, total, etag) {
+  if (!response.body || response.status !== (offset ? 206 : 200)) {
+    if ([401, 403, 404, 410].includes(response.status)) throw new Error("录像链接已失效或无权访问，请登录后重新读取本课时。");
+    if (offset) throw new Error("来源无法从暂停位置继续，请重试此项以重新下载。");
+    throw new Error(`录像服务未返回完整文件（HTTP ${response.status}）。`);
+  }
+  const headers = response.headers;
+  if (/^(?:text\/|application\/(?:json|xml))/i.test(headers.get("Content-Type") || "")) {
+    throw new Error("录像地址返回了网页或错误信息。");
+  }
+  if (offset && (headers.has("Content-Encoding") || headers.get("ETag") !== etag ||
+      headers.get("Content-Range") !== `bytes ${offset}-${total - 1}/${total}` ||
+      (headers.has("Content-Length") && Number(headers.get("Content-Length")) !== total - offset))) {
+    throw new Error("续传的录像或位置已变，请重试此项以重新下载。");
   }
 }
 
-async function writeFile(directory, file, result, signal, touch) {
-  const { name } = result;
-  const response = transcriptions ? new Response("\uFEFF" + file.text) : await videoResponse(file, signal);
-  if (response.status !== 200 || !response.body) {
-    await response.body?.cancel();
-    if ([401, 403, 404, 410].includes(response.status)) throw new Error("录像链接已失效或无权访问，请登录后重新读取本课时。");
-    throw new Error(`录像服务未返回完整文件（HTTP ${response.status}）。`);
+function showProgress(file, received, total, elapsed, paused) {
+  const details = [`已接收 ${(received / 1048576).toFixed(1)} MB`];
+  if (total) {
+    file.progress.max = total;
+    file.progress.value = received;
+    details.push(`共 ${(total / 1048576).toFixed(1)} MB`);
   }
-  const mime = response.headers.get("Content-Type") || "";
-  if (!transcriptions && /^(?:text\/|application\/(?:json|xml))/i.test(mime)) {
-    await response.body.cancel();
-    throw new Error("录像地址返回了网页或错误信息。");
+  if (!paused && elapsed >= 1) {
+    const speed = received / elapsed;
+    details.push(speed >= 1048576 ? (speed / 1048576).toFixed(1) + " MB/s" : Math.ceil(speed / 1024) + " KB/s");
+    if (total > received) {
+      const seconds = Math.ceil((total - received) / speed);
+      details.push(seconds < 60 ? `约剩 ${seconds} 秒` : `约剩 ${Math.ceil(seconds / 60)} 分钟`);
+    }
   }
-  touch?.();
-  const total = response.headers.has("Content-Encoding") ? 0 : Number(response.headers.get("Content-Length")) || 0;
-  mark(file, "saving", "正在写入文件夹…");
-  let handle;
+  file.detail.textContent = details.join(" · ");
+}
+
+async function writeChunks(response, writer, file, run, signal, touch) {
+  const { headers } = response;
+  const total = headers.has("Content-Encoding") ? 0 : Number(headers.get("Content-Length")) || 0;
+  const etag = headers.get("ETag");
+  // 仅在能验证是同一份录像时断开连接。否则让写入等待，通过流的背压暂停读取。
+  const seekable = total && /^bytes$/i.test(headers.get("Accept-Ranges")) && /^"[^"]*"$/.test(etag);
+  const started = run.now;
+  let received = 0;
+  let lastUpdate = -Infinity;
+  const update = () => {
+    touch();
+    lastUpdate = run.now;
+    if (received) showProgress(file, received, total, (lastUpdate - started) / 1000, run.paused);
+  };
+
+  for (;;) {
+    const interrupt = new AbortController();
+    const transfer = AbortSignal.any([signal, interrupt.signal]);
+    run.onChange = () => {
+      update();
+      if (run.paused && seekable && received && received < total) interrupt.abort();
+    };
+    // 保留同一个文件写入器。中断只取消当前响应，已写入的字节仍在临时文件中。
+    try {
+      await response.body.pipeTo(new WritableStream({
+        async write(chunk) {
+          await run.ready();
+          transfer.throwIfAborted();
+          await writer.write(chunk);
+          received += chunk.byteLength;
+          if (!run.paused && run.now - lastUpdate > 350) update();
+        },
+      }), { signal: transfer });
+      break;
+    } catch (error) {
+      if (error !== interrupt.signal.reason || signal.aborted) throw error;
+    }
+    run.onChange = update;
+    await run.ready();
+    if (received === total) break;
+    response = await videoResponse(file, run, signal, { Range: `bytes=${received}-`, "If-Range": etag });
+    try {
+      checkResponse(response, received, total, etag);
+    } catch (error) {
+      await response.body?.cancel().catch(() => {});
+      throw error;
+    }
+    touch();
+  }
+  await run.ready();
+  signal.throwIfAborted();
+  if (!received) throw new Error("录像为空。");
+  if (total && received !== total) throw new Error("接收的录像不完整，已取消写入。");
+}
+
+async function saveFile(directory, file, run) {
+  const idle = new AbortController();
+  const signal = AbortSignal.any([run.signal, idle.signal]);
+  let timer;
+  const touch = () => {
+    clearTimeout(timer);
+    if (!transcriptions && !run.paused) {
+      timer = setTimeout(() => idle.abort(new Error("录像传输 2 分钟无进展，已跳过，可稍后重试。")), 120_000);
+    }
+  };
+  run.onChange = touch;
+  touch();
+  let target, writer, response;
   try {
+    if (!transcriptions) {
+      response = await videoResponse(file, run, signal);
+      checkResponse(response, 0);
+    }
+    target = await reserveFile(directory, file, run, signal);
+    await run.ready();
+    if (target.result.same) return target.result;
+    if (transcriptions) response = new Response("\uFEFF" + file.text);
+    touch();
+    file.detail.textContent = "正在写入文件夹…";
     signal.throwIfAborted();
-    handle = await directory.getFileHandle(name, { create: true });
-    const writer = await handle.createWritable();
-    const started = performance.now();
-    let received = 0;
-    let lastUpdate = 0;
-    const meter = new TransformStream({
-      transform(chunk, output) {
-        received += chunk.byteLength;
-        if (performance.now() - lastUpdate > 350) {
-          touch?.();
-          const elapsed = (performance.now() - started) / 1000;
-          const speed = received / Math.max(elapsed, 0.1);
-          const details = [`已接收 ${(received / 1048576).toFixed(1)} MB`];
-          if (total) {
-            file.progress.max = total;
-            file.progress.value = received;
-            details.push(`共 ${(total / 1048576).toFixed(1)} MB`);
-          }
-          if (elapsed >= 1 && speed > 0) {
-            details.push(speed >= 1048576 ? (speed / 1048576).toFixed(1) + " MB/s" : Math.ceil(speed / 1024) + " KB/s");
-            if (total > received) {
-              const seconds = Math.ceil((total - received) / speed);
-              details.push(seconds < 60 ? `约剩 ${seconds} 秒` : `约剩 ${Math.ceil(seconds / 60)} 分钟`);
-            }
-          }
-          mark(file, "saving", details.join(" · "));
-          lastUpdate = performance.now();
-        }
-        output.enqueue(chunk);
-      },
-      flush() {
-        if (!received) throw new Error("录像为空。");
-        if (total && received !== total) throw new Error("接收的录像不完整，已取消写入。");
-      },
-    });
-    await response.body.pipeThrough(meter).pipeTo(writer, { signal });
+    writer = (await target.handle.createWritable()).getWriter();
+    await writeChunks(response, writer, file, run, signal, touch);
+    run.onChange = null;
+    clearTimeout(timer);
+    await writer.close();
+    return target.result;
   } catch (error) {
-    await response.body.cancel().catch(() => {});
-    if (handle && (await handle.getFile().catch(() => null))?.size === 0) await directory.removeEntry(name).catch(() => {});
-    throw error;
+    await response?.body?.cancel().catch(() => {});
+    await writer?.abort().catch(() => {});
+    if (target?.handle && (await target.handle.getFile().catch(() => null))?.size === 0) {
+      await directory.removeEntry(target.result.name).catch(() => {});
+    }
+    throw idle.signal.aborted ? idle.signal.reason : error;
+  } finally {
+    run.onChange = null;
+    clearTimeout(timer);
   }
-  return result;
 }
 
 function finishFile(file, result) {
@@ -229,11 +337,12 @@ function finishFile(file, result) {
 }
 
 // 同一任务可能被复制到多个标签页。持锁后再核对已完成记录，避免重复写入。
-async function savePending(directory, file, index, signal) {
+async function savePending(directory, file, index, run) {
   const saved = (await chrome.storage.session.get(progressKey))[progressKey];
+  await run.ready();
   if (!saved) throw new Error("此任务已结束，请检查其他保存页或下载文件夹。");
   if (saved[index]) return finishFile(file, saved[index]);
-  const result = await saveFile(directory, file, signal);
+  const result = await saveFile(directory, file, run);
   finishFile(file, result);
   try {
     saved[index] = result;
@@ -264,24 +373,31 @@ async function saveBatch(previous, onlyFile) {
   try {
     const directory = previous || await showDirectoryPicker({ mode: "readwrite", startIn: "downloads", id: "klass-video" });
     lastDirectory = directory;
-    const run = active = new AbortController();
-    field("cancel").hidden = false;
+    const run = active = new SaveRun();
+    field("save").hidden = field("retry").hidden = true;
+    field("cancel").hidden = field("pause").hidden = false;
+    run.showStatus();
     for (const [index, file] of files.entries()) {
       if (run.signal.aborted) break;
       if (file.done || (onlyFile && file !== onlyFile)) continue;
-      setStatus("正在保存，请保持此标签页打开。");
-      mark(file, "saving", "准备中…");
       try {
-        await navigator.locks.request("klass-save-video", { signal: run.signal },
-          () => savePending(directory, file, index, run.signal));
+        await run.ready();
+        run.file = file;
+        file.progress.removeAttribute("value");
+        mark(file, "saving", "准备中…");
+        await navigator.locks.request("klass-save:" + ticket, { signal: run.signal },
+          () => savePending(directory, file, index, run));
       } catch (error) {
         if (run.signal.aborted) mark(file, "stopped", "可在原文件夹重试，或另选文件夹。");
         else mark(file, "failed", error.message);
+      } finally {
+        run.file = null;
       }
     }
+    const stopped = run.signal.aborted && complete < files.length;
     const note = reused ? `其中 ${reused} 项已有相同内容。` : "";
-    setStatus(`已保存 ${complete} / ${files.length} 项。${note}${complete < files.length ? "可以重试剩余项目。" : "可以关闭此页。"}`,
-      complete === files.length ? "ok" : complete ? "warn" : "error");
+    setStatus(`${stopped ? "已停止保存。" : ""}已保存 ${complete} / ${files.length} 项。${note}${complete < files.length ? "可以重试剩余项目。" : "可以关闭此页。"}`,
+      complete === files.length ? "ok" : complete || stopped ? "warn" : "error");
     if (complete === files.length) {
       setPending(false);
       field("pending").hidden = true;
@@ -293,12 +409,14 @@ async function saveBatch(previous, onlyFile) {
     if (error.name !== "AbortError") setStatus(error.message, "error");
   } finally {
     active = null;
-    field("cancel").hidden = true;
+    field("cancel").hidden = field("pause").hidden = true;
+    field("save").hidden = false;
     field("save").disabled = complete === files.length;
     field("retry").hidden = !lastDirectory;
     field("retry").disabled = false;
     for (const file of files) file.again.disabled = false;
   }
 }
-field("cancel").addEventListener("click", () => active?.abort());
+field("pause").addEventListener("click", () => active?.toggle());
+field("cancel").addEventListener("click", () => active?.stop());
 void readBatch().catch(error => setStatus(error.message, "error"));
